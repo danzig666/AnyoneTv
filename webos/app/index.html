@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Anyone TV</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<video id="video" autoplay></video>
+<div id="splash"><img id="sp-logo" src="logo-circle.png" alt="Anyone TV"></div>
+
+<!-- Control overlay during playback -->
+<div id="ov" class="hidden">
+  <div id="ov-back" class="ovbtn back round" title="Vissza"><svg viewBox="0 0 24 24"><path d="M14.2 6.2 8.4 12l5.8 5.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="ov-bottom">
+    <div class="ov-info">
+      <div class="ov-main">
+        <div class="ov-title"><span id="ov-num"></span><img id="ov-logo" alt=""><span id="ov-name"></span><span id="ov-clock"></span></div>
+        <div class="ov-now"><span id="ov-now-tag" class="tag">MOST</span><span id="ov-now-title"></span><span id="ov-now-time" class="time"></span></div>
+        <div id="ov-tl" class="progress tl"><div id="ov-avail"></div><div id="ov-progress"></div><div id="ov-lag"></div><div id="ov-mark"></div><div id="ov-knob"></div><span id="ov-live">ÉLŐ</span><span id="ov-tl-label"></span><span id="ov-hint"></span></div>
+        <div class="ov-next" id="ov-next-row"><span class="tag next">KÖVETKEZŐ</span><span id="ov-next-title"></span><span id="ov-next-time" class="time"></span></div>
+      </div>
+    </div>
+    <div class="ov-controls">
+      <div id="ov-golive" class="ovbtn pill hidden" title="Vissza az élő adáshoz">ÉLŐ<svg viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/></svg></div>
+      <div id="ov-nb-prev" class="nb nb-prev"><img alt=""><div class="nb-txt"><div class="nb-dir">Előző</div><div class="nb-name"></div><div class="nb-prog"></div></div></div>
+      <div id="ov-prev" class="ovbtn round" title="Előző csatorna"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></div>
+      <div id="ov-play" class="ovbtn round big" title="Szünet / lejátszás"></div>
+      <div id="ov-next" class="ovbtn round" title="Következő csatorna"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></div>
+      <div id="ov-nb-next" class="nb nb-next"><img alt=""><div class="nb-txt"><div class="nb-dir">Következő</div><div class="nb-name"></div><div class="nb-prog"></div></div></div>
+      <div class="ov-side">
+        <div id="ov-gear" class="ovbtn round side" title="Beállítások"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.8l1.6 2.4 2.8-.7.7 2.8 2.4 1.6-1.2 2.6 1.2 2.6-2.4 1.6-.7 2.8-2.8-.7L12 21.2l-1.6-2.4-2.8.7-.7-2.8-2.4-1.6L5.7 12 4.5 9.4l2.4-1.6.7-2.8 2.8.7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
+        <div id="trk" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Channel list (main screen) -->
+<div id="topbar"><span id="l-settings" class="tab settings-tab hidden"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Beállítások</span><span id="l-profile" class="tab profile-tab"><img id="tb-logo" src="logo-circle.png" alt=""><span id="tb-av"></span><span id="tb-name"></span></span></div>
+<div id="list" class="hidden">
+  <div class="l-head"><span id="tab-all" class="tab"><span id="tab-all-name">Összes csatorna</span><span class="caret">▾</span><div id="cat-dd" class="hidden"></div></span><span id="tab-fav" class="tab">♥ Kedvencek</span><span id="tab-cat" class="tab hidden">Kategóriák</span></div>
+  <div id="cat-chips" class="hidden"></div>
+  <div id="l-items"></div>
+</div>
+<div id="detail" class="hidden">
+  <div class="d-head"><img id="d-logo" alt=""><span id="d-name"></span></div>
+  <div class="d-label">MOST</div>
+  <div id="d-now" class="d-title"></div>
+  <div id="d-now-time" class="time"></div>
+  <div id="d-meta"></div>
+  <div id="d-desc"></div>
+  <div id="d-next-block">
+  <div class="d-label">KÖVETKEZŐ</div>
+  <div id="d-next" class="d-title"></div>
+  <div id="d-next-time" class="time"></div>
+  <div id="d-next-desc"></div>
+  </div>
+  <div class="d-hint">OK: nézés · ◀ balra: kedvenc · ▶ jobbra: részletek</div>
+</div>
+
+<div id="login" class="hidden">
+  <img class="brand-round" src="logo-round.png" alt="Anyone TV">
+  <div class="card">
+    <div class="sub">Jelentkezz be a OneTV fiókoddal</div>
+    <div class="lg-about">Nem hivatalos alkalmazás OneTV-előfizetőknek</div>
+    <input id="lg-user" class="focusable" type="email" placeholder="E-mail cím" autocomplete="username" spellcheck="false">
+    <input id="lg-pass" class="focusable" type="password" placeholder="Jelszó" autocomplete="current-password">
+    <button id="lg-btn" class="focusable">Bejelentkezés</button>
+    <div id="lg-lang" class="focusable lg-lang" tabindex="0"><span id="lg-langs"></span></div>
+    <div id="lg-err"></div>
+  </div>
+</div>
+
+<div id="pin" class="hidden">
+  <div class="card">
+    <div id="pin-title" class="p-title"></div>
+    <div id="pin-dots"></div>
+    <div id="pin-forgot" class="hidden"><input id="pin-pass" type="password" autocomplete="off"></div>
+    <div id="pin-msg"></div>
+    <div id="pin-hint" class="p-label"></div>
+  </div>
+</div>
+<div id="profile" class="hidden">
+  <div class="card">
+    <div class="p-title">Profil</div>
+    <div class="p-label">Bejelentkezve mint</div>
+    <div id="p-user"></div>
+    <div id="p-prof" class="p-label"></div>
+    <button id="p-switch" class="focusable secondary">Profilváltás</button>
+    <button id="p-settings" class="focusable secondary">Beállítások</button>
+    <button id="p-logout" class="focusable">Kijelentkezés</button>
+    <button id="p-close" class="focusable secondary">Vissza</button>
+  </div>
+</div>
+
+<div id="settings" class="hidden">
+  <div class="card s-card">
+    <div id="s-back" class="s-back" title="Vissza"><svg viewBox="0 0 24 24"><path d="M14.2 6.2 8.4 12l5.8 5.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="p-title">Beállítások</div>
+    <div class="s-cols">
+      <div class="s-col">
+        <div class="s-label">Nyelv</div>
+        <div id="s-lang" class="s-opts"></div>
+        <div class="s-label">Minőség</div>
+        <div id="s-quality" class="s-opts"></div>
+        <div id="s-qnote" class="s-note"></div>
+        <div class="s-label">Felirat mérete</div>
+        <div id="s-sizes" class="s-opts"></div>
+        <div class="s-label">Felirat háttere</div>
+        <div id="s-bgs" class="s-opts"></div>
+        <div id="s-pinrow"><div class="s-label">Gyerekprofil PIN-kód</div><div id="s-pin" class="s-opts"></div></div>
+      </div>
+      <div class="s-col s-col-prev">
+        <div class="s-preview"><div class="s-scene"></div><span id="s-sample">Ez egy példa felirat, így fog kinézni<br>a tévén nézés közben.</span></div>
+      </div>
+    </div>
+    <div class="s-hint">▲ ▼ beállítás · ◀ ▶ választás · OK / Vissza: kész</div>
+    <div class="s-legal">Nem hivatalos alkalmazás, a OneTV-vel / One Magyarország Zrt.-vel nem áll kapcsolatban. Csak saját, érvényes előfizetéssel használható. A védjegyek és logók a jogtulajdonosaiké.</div>
+  </div>
+</div>
+
+<div id="profiles" class="hidden">
+  <div class="pp-title">Ki nézi?</div>
+  <div id="pp-items"></div>
+  <div id="pp-err"></div>
+  <div class="pp-hint">◀ ▶ választás · OK kiválasztás</div>
+</div>
+
+<div id="numinput" class="hidden"></div>
+<div id="zapbar" class="hidden"><img alt=""><div class="zb-txt"><div class="zb-name"></div><div class="zb-prog"></div></div></div>
+<div id="chside" class="hidden"><div class="cs-title">Csatornák</div><div id="cs-items"></div><div class="cs-hint">▲ ▼ választás · OK: váltás · ◀ ▶ bezárás</div></div>
+<div id="spinner" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+<div id="loading">Betöltés…</div>
+
+<script src="lib/shaka-player.dash.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

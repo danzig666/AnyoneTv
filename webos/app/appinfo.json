@@ -1,0 +1,14 @@
+{
+  "id": "com.anyonetv.player",
+  "version": "0.1.2",
+  "vendor": "Independent developer",
+  "type": "web",
+  "main": "index.html",
+  "title": "Anyone TV",
+  "icon": "app-icon.png",
+  "largeIcon": "app-icon-large.png",
+  "bgColor": "#000000",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "iconColor": "#000000"
+}

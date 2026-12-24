@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.onetv-session.json
+node_modules/
+build/
+dist/
+webos/service/config.json
+dev/
+webos/brand/onetv/
