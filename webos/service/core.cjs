@@ -66,8 +66,8 @@ function ApiError(status, body, path) {
 
 /**
  * HTTP(S) request. Result: { status, headers, body: Buffer }.
- * Uses the built-in fetch when available (Node 18+, webOS 24+): Cloudflare reliably lets it through.
- * On older Node (webOS 23 and older) it falls back to the https module.
+ * Uses the built-in fetch when available (Node 18+; among TVs only webOS 26, which has Node 20).
+ * webOS 22-25 (Node 12 / 16) use the https module below.
  */
 function rawRequest(method, url, opts) {
   opts = opts || {};
@@ -90,6 +90,18 @@ function rawRequest(method, url, opts) {
   return rawRequestNode(method, url, opts);
 }
 
+// TLS settings for API calls made with the https module. With Node's default ClientHello
+// (old cipher list, no ALPN) Cloudflare answers 403; with a browser-like cipher list,
+// curves and ALPN it lets the request through (tested on Node 12.22 and 21.6).
+var API_CIPHERS = [
+  'TLS_AES_128_GCM_SHA256', 'TLS_AES_256_GCM_SHA384', 'TLS_CHACHA20_POLY1305_SHA256',
+  'ECDHE-ECDSA-AES128-GCM-SHA256', 'ECDHE-RSA-AES128-GCM-SHA256', 'ECDHE-ECDSA-AES256-GCM-SHA384',
+  'ECDHE-RSA-AES256-GCM-SHA384', 'ECDHE-ECDSA-CHACHA20-POLY1305', 'ECDHE-RSA-CHACHA20-POLY1305',
+  'ECDHE-RSA-AES128-SHA', 'ECDHE-RSA-AES256-SHA', 'AES128-GCM-SHA256', 'AES256-GCM-SHA384', 'AES128-SHA', 'AES256-SHA',
+].join(':');
+var apiAgent = new https.Agent({ keepAlive: true, maxSockets: 6, ALPNProtocols: ['http/1.1'],
+  ciphers: API_CIPHERS, ecdhCurve: 'X25519:P-256:P-384' });
+
 function rawRequestNode(method, url, opts) {
   return new Promise(function (resolve, reject) {
     var u = new URL(url);
@@ -99,7 +111,8 @@ function rawRequestNode(method, url, opts) {
     // Without Content-Length Node would send a "chunked" body, which the Cloudflare firewall blocks.
     if (body) headers['Content-Length'] = body.length;
     else if (method === 'POST' || method === 'PUT') headers['Content-Length'] = 0;
-    var req = lib.request(u, { method: method, headers: headers, agent: opts.agent }, function (res) {
+    var agent = opts.agent || (lib === https ? apiAgent : undefined);
+    var req = lib.request(u, { method: method, headers: headers, agent: agent }, function (res) {
       var chunks = [];
       res.on('data', function (c) { chunks.push(c); });
       res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });

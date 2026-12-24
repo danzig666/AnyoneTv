@@ -31,7 +31,7 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 
 ## Mi kell hozzá
 
-- LG webOS tévé (kipróbálva: LG C3, webOS 26)
+- LG TV (webOS 22 vagy újabb)
 - Saját, érvényes OneTV-előfizetés (e-mail cím és jelszó)
 - Egy számítógép (Windows, macOS vagy Linux) ugyanazon a hálózaton, mint a tévé – a telepítéshez
 

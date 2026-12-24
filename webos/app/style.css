@@ -286,8 +286,9 @@ body.browse video::cue { visibility: hidden; }
 .s-opt { padding: .5em 1.2em; border-radius: 2em; background: rgba(255,255,255,.08); color: #c9d1e2; font-weight: 600; }
 .s-opt.on { background: rgba(0,164,178,.35); color: #fff; }
 .s-opt.on.focus { background: #00a4b2; box-shadow: 0 0 0 .22vw #fff; }
-.s-preview { position: relative; margin-top: 1.4vw; width: 100%; aspect-ratio: 16 / 9; border-radius: .8vw; overflow: hidden;
-  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6%; }
+/* 16:9 box via padding (aspect-ratio needs Chromium 88; webOS 22 has 87) */
+.s-preview { position: relative; margin-top: 1.4vw; width: 100%; height: 0; padding-top: 56.25%; border-radius: .8vw; overflow: hidden; }
+.s-preview .s-cap { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; }
 .s-scene { position: absolute; inset: 0; background:
   radial-gradient(ellipse at 30% 35%, rgba(255,214,150,.55), transparent 45%),
   radial-gradient(ellipse at 75% 60%, rgba(0,164,178,.45), transparent 50%),
