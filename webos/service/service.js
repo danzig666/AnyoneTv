@@ -13,19 +13,47 @@ try { config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), '
 
 function log(m) { console.log('[onetv] ' + m); }
 
-// The state (credentials, tokens, device ID) is kept in a persistent, writable place: the service folder first.
-// (/tmp is cleared on reboot, it is only the last resort.)
-var STATE_PATHS = [path.join(__dirname, 'state.json'), '/tmp/com.anyonetv.player.state.json'];
+// The state (credentials, tokens, device ID) must survive restarts and app updates. As in ytnative:
+// first a folder of its own next to the apps (rooted TVs), then the service folder (Developer Mode,
+// where the jail does not let us write next to the apps), /tmp only as the last resort (cleared on reboot).
+var STATE_PATHS = ['/media/developer/com.anyonetv.player-data/state.json', path.join(__dirname, 'state.json'), '/tmp/com.anyonetv.player.state.json'];
+// private (0600), except as root: a file saved as root must stay readable if the service later runs as its jail user
+var FILE_MODE = process.getuid && process.getuid() !== 0 ? 384 : 420;
+function readState(p) {
+  try {
+    var s = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return s && typeof s === 'object' ? { path: p, time: fs.statSync(p).mtimeMs, state: s } : null;
+  } catch (e) { return null; }
+}
 function loadState() {
-  for (var i = 0; i < STATE_PATHS.length; i++) {
-    try { return JSON.parse(fs.readFileSync(STATE_PATHS[i], 'utf8')); } catch (e) {}
+  // the newest one counts: a save may have ended up in a later place
+  var found = STATE_PATHS.map(readState).filter(Boolean).sort(function (a, b) { return b.time - a.time; })[0];
+  if (found) {
+    if (found.path !== STATE_PATHS[0]) saveState(found.state);   // move it to the best place
+    return found.state;
   }
   // first start: device ID from config.json (--my build), so no new device slot is used
   return { deviceId: (config.session && config.session.deviceId) || '' };
 }
+function writeState(p, text) {
+  try { fs.mkdirSync(path.dirname(p)); } catch (e) {}
+  var tmp = p + '.tmp';
+  try {   // a new file renamed over the old one: a power cut cannot leave half a file
+    fs.writeFileSync(tmp, text, { mode: FILE_MODE });
+    fs.renameSync(tmp, p);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (e2) {}
+    fs.writeFileSync(p, text, { mode: FILE_MODE });     // no new files allowed here: overwrite the existing one
+  }
+}
 function saveState(s) {
+  var text = JSON.stringify(s);
   for (var i = 0; i < STATE_PATHS.length; i++) {
-    try { fs.writeFileSync(STATE_PATHS[i], JSON.stringify(s)); if (i > 0) log('warning: state can only be saved to /tmp'); return; } catch (e) {}
+    try { writeState(STATE_PATHS[i], text); } catch (e) { continue; }
+    if (i === 2) log('warning: state can only be saved to /tmp');
+    // no old copies of the login elsewhere
+    STATE_PATHS.forEach(function (p, j) { if (j !== i) try { fs.unlinkSync(p); } catch (e) {} });
+    return;
   }
   log('state cannot be saved');
 }
@@ -62,7 +90,6 @@ var keepAlive = null;
 var subscribers = 0;
 
 service.register('start', function (msg) {
-  if (msg.isSubscription) subscribers++;
   ensureServer(function (err) {
     if (err) return msg.respond({ returnValue: false, errorText: err.message });
     if (!keepAlive) {
@@ -73,7 +100,6 @@ service.register('start', function (msg) {
 }, function cancel() {
   // the app was closed: tear down the DRM session, the service may stop
   subscribers = Math.max(0, subscribers - 1);
-  if (subscribers) return; // the app was restarted: its new instance is still using the service
   if (proxy) proxy.teardown();
   if (keepAlive) {
     service.activityManager.complete(keepAlive, function () {});
