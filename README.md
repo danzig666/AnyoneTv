@@ -19,7 +19,7 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 - Favourites, category filter, profile selection ("Who's watching?") and a PIN-protected Kids profile
 - Channel switching with CH+ / CH−, number keys or a side channel list (◀); small preview while browsing
 - Hungarian subtitles on/off, adjustable subtitle size and background
-- Gear menu in the player: quality (Automatic, or one of the channel's three highest resolutions, e.g. 1080p / 720p / 404p), subtitles and audio track
+- Gear menu in the player: quality (Automatic, Best, Good: up to 720p, Low: up to 480p), subtitles and audio track
 - Video is always pre-buffered, so short network dips do not stall playback
 - Hungarian and English user interface
 - LG Magic Remote support (pointer, scroll wheel)

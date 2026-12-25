@@ -521,7 +521,7 @@ function seekToEpoch(T, clampOk) {
   video.currentTime = Math.max(r.start + 1, Math.min(r.end - 1, c));
   return true;
 }
-function curLiveDelay() { return liveDelay(currentHeights()); }
+function curLiveDelay() { return liveDelay(); }
 function cuPos() {
   if (!cu || !player) return null;
   var r = player.seekRange();
@@ -1066,7 +1066,7 @@ function sideKey(k, isBack) {
 // Options: "auto" (adaptive) plus the channel's three highest resolutions, e.g. 1080p / 720p / 404p.
 // The stored choice is a height; on another channel it resolves to the nearest available height at or below it.
 // The channel's top height behaves as "always the best" (minHeight); a lower one is an upper limit (maxHeight).
-// Pre-buffering is always on; the live delay is 15 s for auto / top resolution and 30 s for the lower ones.
+// Pre-buffering is always on; the live delay is 15 s for Automatic / Best and 30 s for Good / Low.
 var BUFFER_AHEAD = 45;   // seconds of video loaded ahead
 var REBUFFER = 8;        // after a stall, wait for this many seconds before playing on
 var START_BUFFER = 0.5;  // a new channel starts with this many: with 8 the first picture stood still for seconds
@@ -1074,17 +1074,18 @@ var START_PHASE = 10000; // ms after it first plays; only then does REBUFFER app
 var starting = false, startBuffering = false;
 // seconds behind the live edge (room for the buffer on live streams; OneTV keeps only 60 s behind live)
 var LIVE_DELAY_TOP = 15, LIVE_DELAY_LOWER = 30;
-var DEFAULT_HEIGHTS = [1080, 720, 404];   // shown before any channel has been played
-var QUALITY_COUNT = 3;
+// The same four levels on every channel; "good" and "poor" are upper limits, whatever resolutions the channel has.
+var QUALITIES = [{ id: 'auto', n: 'Automatikus' }, { id: 'best', n: 'Legjobb' }, { id: 'good', n: 'Jó' }, { id: 'poor', n: 'Gyenge' }];
+var QUALITY_MAX = { good: 720, poor: 480 };
 var chHeights = {};      // drmId -> sorted distinct video heights (desc), remembered across sessions
 try { chHeights = JSON.parse(localStorage.getItem('chHeights') || '{}') || {}; } catch (e) { chHeights = {}; }
 function getQuality() {
   var q = null, old = null;
   try { q = localStorage.getItem('videoQuality'); old = localStorage.getItem('slowNet'); } catch (e) {}
-  if (q === 'best') return 9999;                                                   // earlier "Legjobb"
-  if (q === 'low' || q === 'medium' || q === 'weak' || q === 'saver' || (!q && old === '1')) return 720; // earlier lower settings
-  var h = parseInt(q, 10);
-  return h > 0 ? h : 'auto';
+  if (q === 'auto' || q === 'best' || q === 'good' || q === 'poor') return q;
+  if (q === 'low' || q === 'medium' || q === 'weak' || q === 'saver' || (!q && old === '1')) return 'good';   // names of earlier versions (720p)
+  var h = parseInt(q, 10);                                                         // 0.1.3 and before: a resolution
+  return !(h > 0) ? 'auto' : h > 720 ? 'best' : h > 480 ? 'good' : 'poor';
 }
 /** Distinct heights of the loaded stream (desc), or null. */
 function loadedHeights() {
@@ -1093,46 +1094,21 @@ function loadedHeights() {
   player.getVariantTracks().forEach(function (t) { if (t.height && !seen[t.height]) { seen[t.height] = 1; out.push(t.height); } });
   return out.length ? out.sort(function (a, b) { return b - a; }) : null;
 }
-/** Heights for a channel: the loaded stream, else what we saw last time, else the last channel's, else a default list. */
-function heightsFor(ch, useLoaded) {
-  var h = useLoaded ? loadedHeights() : null;
-  if (h) return h;
-  if (ch && chHeights[ch.drmId]) return chHeights[ch.drmId];
-  var last = null; try { last = JSON.parse(localStorage.getItem('lastHeights') || 'null'); } catch (e) {}
-  return last || DEFAULT_HEIGHTS;
-}
-function currentHeights() { return heightsFor(cur >= 0 ? channels[cur] : null, streamOn); }
 function rememberHeights() {
   var h = loadedHeights();
   if (!h || cur < 0 || !channels[cur]) return;
   chHeights[channels[cur].drmId] = h;
-  try { localStorage.setItem('chHeights', JSON.stringify(chHeights)); localStorage.setItem('lastHeights', JSON.stringify(h)); } catch (e) {}
-}
-/** The height the stored choice means on this list: nearest at or below it (or the lowest one). */
-function resolveHeight(heights) {
-  var q = getQuality();
-  if (q === 'auto' || !heights || !heights.length) return 'auto';
-  for (var i = 0; i < heights.length; i++) if (heights[i] <= q) return heights[i];
-  return heights[heights.length - 1];
-}
-/** Menu options: auto + the top three heights. */
-function qualityOptions(heights) {
-  var opts = [{ id: 'auto', n: 'Automatikus' }];
-  (heights || DEFAULT_HEIGHTS).slice(0, QUALITY_COUNT).forEach(function (h) { opts.push({ id: String(h), n: h + 'p', raw: true }); });
-  return opts;
+  try { localStorage.setItem('chHeights', JSON.stringify(chHeights)); } catch (e) {}
 }
 function qualityRestrictions(heights) {
-  var r = { minHeight: 0, maxHeight: Infinity };
-  var h = resolveHeight(heights);
-  if (h === 'auto' || !heights) return r;
-  if (h === heights[0]) r.minHeight = h;   // top resolution: always the best
-  else r.maxHeight = h;                    // lower one: upper limit, may still step down
+  var r = { minHeight: 0, maxHeight: Infinity }, q = getQuality();
+  if (q === 'auto' || !heights || !heights.length) return r;
+  if (q === 'best') { r.minHeight = heights[0]; return r; }
+  // the highest one within the limit, or the lowest if all are above it; may still step down
+  r.maxHeight = heights.filter(function (h) { return h <= QUALITY_MAX[q]; })[0] || heights[heights.length - 1];
   return r;
 }
-function liveDelay(heights) {
-  var h = resolveHeight(heights);
-  return h === 'auto' || !heights || h === heights[0] ? LIVE_DELAY_TOP : LIVE_DELAY_LOWER;
-}
+function liveDelay() { return QUALITY_MAX[getQuality()] ? LIVE_DELAY_LOWER : LIVE_DELAY_TOP; }
 /** Before each load: buffer sizes, live delay and (if this channel's heights are known) quality limits. */
 function configureVideo() {
   if (!player) return;
@@ -1140,7 +1116,7 @@ function configureVideo() {
   var known = ch && chHeights[ch.drmId];
   player.configure({
     streaming: { bufferingGoal: BUFFER_AHEAD, rebufferingGoal: starting ? START_BUFFER : REBUFFER },
-    manifest: { defaultPresentationDelay: liveDelay(heightsFor(ch, false)) },
+    manifest: { defaultPresentationDelay: liveDelay() },
     abr: { restrictions: known ? qualityRestrictions(known) : { minHeight: 0, maxHeight: Infinity } },
   });
 }
@@ -1151,13 +1127,12 @@ function applyQuality() {
   try { player.configure({ abr: { restrictions: qualityRestrictions(loadedHeights()) } }); } catch (e) { console.log('quality error', e); }
 }
 function setQuality(id) {
-  var hs = currentHeights();
-  var oldDelay = liveDelay(hs);
+  var oldDelay = liveDelay();
   try { localStorage.setItem('videoQuality', String(id)); localStorage.removeItem('slowNet'); } catch (e) {}
   if (!player || !streamOn) return;
   configureVideo();
   // the live delay only takes effect on load: reload a running live stream when it changes
-  if (oldDelay !== liveDelay(hs) && !cu && cur >= 0 && mode === 'player') startStream(cur);
+  if (oldDelay !== liveDelay() && !cu && cur >= 0 && mode === 'player') startStream(cur);
   else applyQuality();
 }
 var LANG_NAMES = { hu: 'Magyar', hun: 'Magyar', mul: 'Eredeti nyelv', en: 'Angol', eng: 'Angol', de: 'Német', ger: 'Német',
@@ -1215,8 +1190,7 @@ function applyTrackPrefs() {
 function buildTrackItems() {
   var items = [];
   items.push({ head: T('Minőség') });
-  var hs = currentHeights(), sel = resolveHeight(hs);
-  qualityOptions(hs).forEach(function (o) { items.push({ kind: 'quality', v: o.id, label: o.raw ? o.n : T(o.n), on: String(sel) === o.id }); });
+  QUALITIES.forEach(function (o) { items.push({ kind: 'quality', v: o.id, label: T(o.n), on: getQuality() === o.id }); });
   if (hasTextChoice()) {
     var anyOn = subOn();
     items.push({ head: T('Felirat') });
@@ -1922,12 +1896,12 @@ var SUB_BGS = [{ n: 'Fekete', bg: 'rgba(0,0,0,.78)', sh: 'none' },
   { n: 'Átlátszó', bg: 'transparent', sh: '0 0 .12em #000, 0 0 .12em #000, .06em .06em .1em #000' }];
 var subBgIdx = 0, setRow = 0; // setRow: -1 = back button, 0 = language, 1 = quality, 2 = size, 3 = background, 4 = full screen at start, 5 = kids PIN
 function qualityNote() {
-  var hs = currentHeights(), h = resolveHeight(hs);
-  if (h === 'auto') return T('A képminőség az internet sebességéhez igazodik.');
-  if (h === hs[0]) return T('Mindig a csatorna legnagyobb felbontása.');
-  return T('Legfeljebb {0}p, lassú internethez: több tartalék, kb. fél perccel az élő adás mögött.', h);
+  var q = getQuality();
+  if (q === 'auto') return T('A képminőség az internet sebességéhez igazodik.');
+  if (q === 'best') return T('Mindig a csatorna legnagyobb felbontása.');
+  return T('Legfeljebb {0}p, lassú internethez: több tartalék, kb. fél perccel az élő adás mögött.', QUALITY_MAX[q]);
 }
-function qualityIdx(opts) { var h = String(resolveHeight(currentHeights())); for (var i = 0; i < opts.length; i++) if (opts[i].id === h) return i; return 0; }
+function qualityIdx() { var q = getQuality(); for (var i = 0; i < QUALITIES.length; i++) if (QUALITIES[i].id === q) return i; return 0; }
 try { var _sb = parseInt(localStorage.getItem('subBg'), 10); if (_sb >= 0 && _sb < SUB_BGS.length) subBgIdx = _sb; } catch (e) {}
 try { var _ss = parseInt(localStorage.getItem('subSize'), 10); if (_ss >= 0 && _ss < SUB_SIZES.length) subSizeIdx = _ss; } catch (e) {}
 function applySubSize() {
@@ -1966,8 +1940,7 @@ function toggleFullAtStart() {
 function langIdx() { for (var i = 0; i < LANGS.length; i++) if (LANGS[i].id === LANG) return i; return 0; }
 function renderSettings() {
   renderOpts('s-lang', LANGS.map(function (l) { return { n: l.n, raw: true }; }), langIdx(), 0, function (i) { setLang(LANGS[i].id); });
-  var qopts = qualityOptions(currentHeights());
-  renderOpts('s-quality', qopts, qualityIdx(qopts), 1, function (i) { setQuality(qopts[i].id); renderSettings(); });
+  renderOpts('s-quality', QUALITIES, qualityIdx(), 1, function (i) { setQuality(QUALITIES[i].id); renderSettings(); });
   $('s-qnote').textContent = qualityNote();
   renderOpts('s-sizes', SUB_SIZES, subSizeIdx, 2, setSubSize);
   renderOpts('s-bgs', SUB_BGS, subBgIdx, 3, setSubBg);
@@ -2200,7 +2173,7 @@ document.addEventListener('keydown', function (e) {
     else if (k === KEY.LEFT || k === KEY.RIGHT) {
       var d = k === KEY.LEFT ? -1 : 1;
       if (setRow === 0) { var li = langIdx() + d; if (li >= 0 && li < LANGS.length) setLang(LANGS[li].id); }
-      else if (setRow === 1) { var qo = qualityOptions(currentHeights()), qi = qualityIdx(qo) + d; if (qi >= 0 && qi < qo.length) { setQuality(qo[qi].id); renderSettings(); } }
+      else if (setRow === 1) { var qi = qualityIdx() + d; if (qi >= 0 && qi < QUALITIES.length) { setQuality(QUALITIES[qi].id); renderSettings(); } }
       else if (setRow === 2) setSubSize(subSizeIdx + d); else setSubBg(subBgIdx + d);
     }
     else if (k === KEY.OK || isBack) closeSettings();

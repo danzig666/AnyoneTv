@@ -20,7 +20,7 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 - Kedvencek, kategóriaszűrő, profilválasztás („Ki nézi?”) és PIN-kóddal védett gyerekprofil
 - Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); kis előnézet a listában
 - Magyar felirat be/ki, állítható feliratméret és -háttér
-- Fogaskerék menü a lejátszóban: minőség (Automatikus, vagy a csatorna három legnagyobb felbontása közül egy, pl. 1080p / 720p / 404p), felirat és hangsáv
+- Fogaskerék menü a lejátszóban: minőség (Automatikus, Legjobb, Jó: legfeljebb 720p, Gyenge: legfeljebb 480p), felirat és hangsáv
 - Az adást mindig előre tölti, így a rövid netes akadások nem állítják meg a képet
 - Magyar és angol kezelőfelület
 - LG Magic Remote támogatás (mutató, görgő)

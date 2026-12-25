@@ -70,6 +70,8 @@ var EN = {
   'Képminőség': 'Video quality',
   'Automatikus': 'Automatic',
   'Legjobb': 'Best',
+  'Gyenge': 'Low',
+  'Jó': 'Good',
   'Minőség': 'Quality',
   'A képminőség az internet sebességéhez igazodik.': 'Picture quality adapts to your internet speed.',
   'Mindig a csatorna legnagyobb felbontása.': 'Always the channel\'s highest resolution.',
