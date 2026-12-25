@@ -285,9 +285,13 @@ function toProxy(uri) {
 function initPlayer() {
   shaka.polyfill.installAll();
   if (!shaka.Player.isBrowserSupported()) throw new Error(T('A Shaka Player nem támogatott ezen az eszközön'));
-  player = new shaka.Player();
-  return player.attach(video).then(function () {
-    player.configure({
+  bindVideo(video);
+  return createPlayer();
+}
+function createPlayer() {
+  var p = player = new shaka.Player();
+  return p.attach(video).then(function () {
+    p.configure({
       drm: { servers: { 'com.widevine.alpha': BASE + '/api/license' } },
       streaming: { bufferingGoal: 20, rebufferingGoal: 2,
         // on short network drops Shaka retries the segments itself
@@ -295,13 +299,49 @@ function initPlayer() {
     });
     configureVideo();
     var T = shaka.net.NetworkingEngine.RequestType;
-    player.getNetworkingEngine().registerRequestFilter(function (type, req) {
+    p.getNetworkingEngine().registerRequestFilter(function (type, req) {
       if (USE_PROXY && (type === T.MANIFEST || type === T.SEGMENT)) req.uris = req.uris.map(toProxy);
     });
-    player.addEventListener('error', function (e) { onPlayerError(e.detail); });
-    player.addEventListener('buffering', function (e) { show('spinner', mode === 'player' && e.buffering); });
-    video.addEventListener('playing', function () { if (mode !== 'browse' || view()[sel] === cur) setPreviewHidden(false); show('spinner', false); updatePlayBtn(); hasPlayed = true; recoverOk(); });
-    video.addEventListener('pause', updatePlayBtn);
+    // a replaced player may still send events: ignore them
+    p.addEventListener('error', function (e) { if (p === player) onPlayerError(e.detail); });
+    p.addEventListener('buffering', function (e) { if (p === player) show('spinner', mode === 'player' && e.buffering); });
+  });
+}
+function bindVideo(v) {
+  function on(type, fn) { v.addEventListener(type, function () { if (v === video) fn(); }); }
+  on('playing', function () { if (mode !== 'browse' || view()[sel] === cur) setPreviewHidden(false); show('spinner', false); updatePlayBtn(); hasPlayed = true; recoverOk(); });
+  on('play', updatePlayBtn);
+  on('pause', updatePlayBtn);
+  on('ended', onVideoEnded);
+}
+
+// On the TV the video element sometimes never opens for the next stream. Shaka then waits forever inside unload()
+// and every later channel queues up behind it, so after a time limit both are replaced with new ones.
+var PLAYER_LIMIT = 5000;
+function withLimit(promise) {
+  return new Promise(function (resolve, reject) {
+    var t = setTimeout(function () { var e = new Error('A videólejátszó nem válaszol'); e.stuck = true; reject(e); }, PLAYER_LIMIT);
+    promise.then(function (r) { clearTimeout(t); resolve(r); }, function (e) { clearTimeout(t); reject(e); });
+  });
+}
+function replacePlayer() {
+  console.log('player stuck, replacing it');
+  var oldP = player, oldV = video;
+  video = oldV.cloneNode(false);           // keeps the id, the position and the visibility
+  video.volume = oldV.volume;
+  video.muted = oldV.muted;
+  bindVideo(video);
+  oldV.parentNode.replaceChild(video, oldV);
+  try { oldV.pause(); oldV.innerHTML = ''; oldV.removeAttribute('src'); oldV.load(); } catch (e) {}   // frees the TV's decoder
+  oldP.destroy().catch(function () {});
+  return withLimit(createPlayer());
+}
+/** Closes the previous stream; only the newest start (my) may replace a stuck player. */
+function unloadPlayer(my) {
+  var p = player;
+  return withLimit(p.unload()).catch(function (e) {
+    if (!e.stuck) throw e;
+    if (my === playToken && p === player) return replacePlayer();
   });
 }
 
@@ -384,14 +424,14 @@ function catchupUrl(ch, p) {
     (keep.length ? '&' + keep.join('&') : '');
 }
 /** Catch-up of a running programme reaches its end (the moment it was requested): continue from there, or go live if close. */
-video.addEventListener('ended', function () {
+function onVideoEnded() {
   if (!cu || cur < 0) return;
   var p = cu.prog;
   if (p.end <= nowSec() - 60) return;                 // a finished programme simply ends
   var cp = cuPos(), at = p.start + (cp ? cp.pos : 0);
   if (nowSec() - at < 60) backToLive();
   else playCatchup(cur, p, at - p.start);
-});
+}
 function canRestart(i) {
   var nn = nowNext(channels[i]);
   return !!(nn.now && (nn.now.so || nn.now.cu));
@@ -477,7 +517,7 @@ function startStream(i, opts) {
   updatePip();
   show('spinner', true);
   try { localStorage.setItem('lastChannel', ch.drmId); } catch (e) {}
-  return player.unload()
+  return unloadPlayer(my)
     .then(function () { if (my === playToken) { playId = Date.now() + '-' + my; return postJson('/api/play', { drmId: ch.drmId, id: playId }); } })
     .then(function () { if (my === playToken) { configureVideo(); return opts.seek ? player.load(opts.url || ch.manifestUrl, opts.seek) : player.load(opts.url || ch.manifestUrl); } })
     .then(function () {
@@ -640,8 +680,6 @@ function updatePlayBtn() {
 }
 // Previous/next channel: the two neighbour cards are the buttons themselves
 var NB_VARIANT = 'a';
-video.addEventListener('play', updatePlayBtn);
-video.addEventListener('pause', updatePlayBtn);
 
 // ---------- overlay ----------
 function renderOverlay() {
