@@ -75,6 +75,7 @@ function api(path, opts) {
       if (!r.ok) {
         var err = new Error(j && j.error ? j.error : 'HTTP ' + r.status);
         err.needLogin = !!(j && j.needLogin);
+        err.refused = j && j.refused;      // OneTV refused the stream: { limit, code }
         if (err.needLogin && mode !== 'login') showLogin(T('A bejelentkezés lejárt, lépj be újra.'));
         throw err;
       }
@@ -557,7 +558,7 @@ function playAndLoad(ch, opts, my) {
     if (my === playToken) { refused = my; mark('refused'); zapTimes[zapTimes.length - 1].why = e.message; }
     throw e;
   });
-  session.then(function () { if (my === playToken) mark('session'); }, function () {});
+  session.then(function () { limitTry = 0; limitUntil = 0; if (my === playToken) mark('session'); }, function () {});
   configureVideo();
   var url = opts.url || ch.manifestUrl;
   emptied = null;
@@ -567,6 +568,47 @@ function playAndLoad(ch, opts, my) {
     if (my === playToken && p === player) emptyPlayer();   // no session: stop loading, report the session's error
     throw e;
   });
+}
+
+// ---------- OneTV refuses a new stream ----------
+// After many channel changes in a short time OneTV starts no new stream for some minutes. The reason stays on the
+// screen with a countdown, then the app tries again by itself. Until then no channel asks OneTV for anything.
+var LIMIT_WAITS = [45, 60, 90, 120, 180];   // seconds
+var limitUntil = 0, limitTry = 0, limitOpts = null, limitTimer = null, notice = null;
+function onRefused(why, opts) {
+  if (!why.limit) { showNotice({ code: why.code }); return; }
+  limitUntil = Date.now() + LIMIT_WAITS[Math.min(limitTry++, LIMIT_WAITS.length - 1)] * 1000;
+  waitForLimit(opts);
+}
+/** The selected channel starts when the countdown ends. */
+function waitForLimit(opts) {
+  limitOpts = opts;
+  streamOn = true;                         // as while reconnecting: the channel is on, it only has no picture yet
+  updatePip();
+  show('spinner', false);
+  showNotice({ limit: true });
+  clearInterval(limitTimer);
+  limitTimer = setInterval(function () {
+    if (Date.now() < limitUntil) { renderNotice(); return; }
+    var o = limitOpts;
+    startStream(cur, o);
+  }, 500);
+}
+function showNotice(n) { notice = n; renderNotice(); }
+/** Also called when a stream starts or stops. */
+function clearNotice() { clearInterval(limitTimer); limitTimer = limitOpts = notice = null; renderNotice(); }
+/** The message lies on the picture's place: large in full screen, small in the list and in the TV guide. */
+function renderNotice() {
+  var on = !!notice && (mode === 'player' || (streamOn && (mode === 'browse' || mode === 'guide')));
+  show('notice', on);
+  if (!on) return;
+  var r = video.getBoundingClientRect(), el = $('notice'), s = Math.max(0, Math.ceil((limitUntil - Date.now()) / 1000));
+  el.className = r.width < window.innerWidth * 0.6 ? 'small' : '';
+  el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
+  $('nt-title').textContent = T(notice.limit ? 'A OneTV most nem indít új csatornát' : 'A OneTV nem engedi elindítani ezt a csatornát');
+  $('nt-text').textContent = T(notice.limit ? 'Rövid idő alatt túl sok csatornaváltás történt. Ez a szolgáltató korlátja.' : 'Próbáld meg később, vagy válassz másik csatornát.');
+  $('nt-time').textContent = notice.limit ? T('Újrapróbálás: ') + mmss(s) : '';
+  $('nt-code').textContent = notice.limit ? '' : T('Hibakód: ') + notice.code;
 }
 
 function startStream(i, opts) {
@@ -581,6 +623,7 @@ function startStream(i, opts) {
     if (mode === 'player') backToList();
     return Promise.resolve();
   }
+  clearNotice();
   hasPlayed = false;
   if (!opts.recover) { recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null; }
   if (typeof closeTracks === 'function') closeTracks();
@@ -591,6 +634,11 @@ function startStream(i, opts) {
   updatePip();
   show('spinner', true);
   try { localStorage.setItem('lastChannel', ch.drmId); } catch (e) {}
+  if (Date.now() < limitUntil) {
+    if (player) emptyPlayer().catch(function () {});
+    waitForLimit(opts);
+    return Promise.resolve();
+  }
   return unloadPlayer(my)
     .then(function () { if (my === playToken) { mark('unloaded'); return playAndLoad(ch, opts, my); } })
     .then(function () {
@@ -602,16 +650,21 @@ function startStream(i, opts) {
     })
     .catch(function (e) {
       if (my !== playToken || (e && e.code === 7000) || e.needLogin) return;
+      if (e.refused && e.refused.limit) { onRefused(e.refused, opts); return; }
       if (opts.recover && streamOn) {                       // while reconnecting: do not give up
-        scheduleRecover(/1007/.test(e.message || '') ? 'Túl sok újracsatlakozás' : 'Még nincs kapcsolat', /1007/.test(e.message || '') ? 90 : 0);
+        scheduleRecover('Még nincs kapcsolat');
         return;
       }
       show('spinner', false);
       streamOn = false;
       updatePip();
-      if (opts.url) { toast(T('Ez a műsor nem nézhető vissza (a szolgáltató nem engedi).')); cu = null; }
+      if (e.refused) {
+        cu = null;
+        onRefused(e.refused, opts);
+        if (mode !== 'player') toast(T('A OneTV nem engedi elindítani ezt a csatornát') + '\n' + T('Hibakód: ') + e.refused.code);
+      }
+      else if (opts.url) { toast(T('Ez a műsor nem nézhető vissza (a szolgáltató nem engedi).')); cu = null; }
       else if (e instanceof shaka.util.Error) showPlayerError(e);
-      else if (/1007/.test(e.message)) toast(T('Túl sok csatornaváltás rövid idő alatt (a szolgáltató korlátja).\nVárj 1-2 percet, majd próbáld újra.'));
       else toast(T('Hiba: ') + T(e.message));
     });
 }
@@ -642,6 +695,7 @@ function stopStream() {
   recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null;
   playToken++;
   streamOn = false;
+  clearNotice();
   updatePip();
   clearTimeout(zapTimer);
   clearTimeout(previewTimer);
@@ -1445,6 +1499,7 @@ function renderDetail() {
 /** In the list view the small video is placed below the right text panel. */
 var pipSize = null; // size with the description closed; stays the same when it is opened
 function placePip() {
+  if (notice) setTimeout(renderNotice, 0);
   if (mode !== 'browse') setPreviewHidden(false);
   var vs = video.style, ss = $('spinner').style, det = $('detail');
   if (!/\bpip\b/.test(document.body.className)) {
