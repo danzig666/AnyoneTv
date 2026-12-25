@@ -119,9 +119,10 @@ A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) 
 
 ![Műsorújság](docs/images/guide.png)
 
-A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt: profilváltás, beállítások
-(nyelv, minőség minden csatornára: Automatikus / Legjobb / Jó / Gyenge, feliratméret és -háttér, induláskor teljes képernyő,
-gyerekprofil PIN-kód), kijelentkezés és kilépés az appból.
+A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt.
+A tetején a profiljaid vannak: a ◀ / ▶ gombbal válassz, OK-ra átvált. Alatta a **Beállítások** (nyelv, minőség minden
+csatornára: Automatikus / Legjobb / Jó / Gyenge, feliratméret és -háttér, induláskor teljes képernyő, gyerekprofil PIN-kód,
+kijelentkezés a *Fiók* sorban) és a **Kilépés**.
 
 ## Gyerekprofil
 

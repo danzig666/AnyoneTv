@@ -66,7 +66,8 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; background: #00
 .brand span { color: #00a4b2; }
 .sub, .p-label { color: #9aa6bd; }
 .p-title { font-size: 2em; font-weight: 700; }
-#p-user { font-size: 1.3em; font-weight: 600; margin-bottom: 1vw; word-break: break-all; }
+#p-prof { font-size: 1.3em; font-weight: 600; margin-bottom: 1vw; word-break: break-all; }
+.p-foot { margin-top: .6vw; text-align: center; font-size: .7em; color: #7d8799; word-break: break-all; }
 .card input, .card button { font: inherit; font-size: 1.1em; padding: .8em 1em; border-radius: .6vw; border: .2vw solid transparent; outline: none; }
 .card input { background: #0b0d12; color: #fff; border-color: #2a3040; }
 .card button { background: #00a4b2; color: #fff; font-weight: 700; cursor: pointer; }
@@ -649,5 +650,27 @@ body.browse .l-head { padding-right: 0; }
 
 /* Profile menu: round Back arrow at the top right, like in Settings */
 .p-card { position: relative; }
+.p-card button { width: 62%; align-self: center; }
 .p-card .s-back { top: 1.6vw; right: 1.6vw; outline: none; }
 .p-card .s-back.focused { border-color: #fff; background: #00a4b2; box-shadow: 0 0 0 .2vw rgba(0,164,178,.5); }
+/* Settings: even spacing; the quality note takes one line only */
+#s-qnote { min-height: 0; margin-top: .4vw; }
+#s-qnote:empty { display: none; }
+.s-label { margin: .95vw 0 .45vw; }
+.s-col > .s-label:first-child { margin-top: .6vw; }
+
+/* Profile menu: profiles as round icons at the top */
+#p-avs { display: flex; justify-content: center; gap: .9vw; margin: 3.2vw 0 1.4vw; flex-wrap: wrap; }
+.p-av { display: flex; flex-direction: column; align-items: center; gap: .45vw; width: 5.8vw; cursor: pointer; outline: none; }
+.p-av .av { width: 4.4vw; height: 4.4vw; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 1.8vw; font-weight: 700; color: #fff; opacity: .75; }
+.p-av .nm { font-size: .8em; color: #9aa6bd; text-align: center; max-width: 5.8vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-av .tag2 { font-size: .6em; color: #00a4b2; min-height: 1.2em; margin-top: -.2vw; }
+.p-av.on .av { opacity: 1; box-shadow: 0 0 0 .22vw #00a4b2; }
+.p-av.on .nm { color: #fff; font-weight: 700; }
+.p-av.focused .av { opacity: 1; box-shadow: 0 0 0 .25vw #fff, 0 0 0 .5vw #00a4b2; }
+.p-av.focused .nm { color: #fff; }
+/* Settings: account row (sign out) */
+.s-accrow { align-items: center; }
+#s-user { color: #7d8799; font-size: .8em; margin-left: .4vw; }
+#p-avs .p-av, #p-avs .p-av.focused, #p-avs .p-av:focus { border: none; background: none; outline: none; box-shadow: none; }

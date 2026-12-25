@@ -1927,11 +1927,47 @@ function openProfile() {
   profileReturn = mode === 'player' ? 'player' : 'browse';
   mode = 'profile';
   $('p-user').textContent = user || '';
-  $('p-prof').textContent = profileName ? T('Profil: ') + profileName : '';
-  $('p-switch').style.display = profileList.length > 1 ? '' : 'none';
-  $('p-prof').textContent = kidsLocal() ? T('Profil: ') + T('Gyerek') : $('p-prof').textContent;
+  renderProfileMenu();
   show('profile', true);
-  setFocus('profile', 1);   // first menu button (0 is the Back arrow at the top)
+  setFocus('profile', 1 + pmActive());   // on the active profile (0 is the Back arrow at the top)
+}
+/** Profile menu: the profiles as round icons at the top; OK on another one switches to it. */
+function pmActive() {
+  for (var i = 0; i < profileList.length; i++) {
+    var p = profileList[i];
+    if (kidsLocal() ? p.local : (p.id === profileId && !p.local)) return i;
+  }
+  return 0;
+}
+function renderProfileMenu() {
+  var box = $('p-avs');
+  box.innerHTML = '';
+  var act = pmActive();
+  profileList.forEach(function (p, i) {
+    var el = document.createElement('div');
+    el.className = 'focusable p-av' + (i === act ? ' on' : '');
+    el.tabIndex = -1;
+    el.innerHTML = '<div class="av"></div><div class="nm"></div><div class="tag2"></div>';
+    el.querySelector('.av').textContent = (profLabel(p) || '?').charAt(0).toUpperCase();
+    el.querySelector('.av').style.background = PP_COLORS[i % PP_COLORS.length];
+    el.querySelector('.nm').textContent = profLabel(p);
+    el.querySelector('.tag2').textContent = i === act ? T('aktív') : '';
+    el.onclick = function () { pmPick(i); };
+    box.appendChild(el);
+  });
+}
+function pmPick(i) {
+  if (i === pmActive()) { closeProfile(); return; }
+  ppIdx = i;
+  chooseProfile();
+}
+/** Arrow keys in the profile menu: ◀ ▶ along the profile icons, ▲ ▼ between the rows. */
+function profileMenuKey(k) {
+  var n = profileList.length, i = focusIdx;     // 0 = Back arrow, 1..n = profiles, n+1 = Settings, n+2 = Exit
+  var onAv = i >= 1 && i <= n;
+  if (k === KEY.LEFT || k === KEY.RIGHT) { if (onAv) setFocus('profile', Math.max(1, Math.min(n, i + (k === KEY.LEFT ? -1 : 1)))); return; }
+  if (k === KEY.UP) setFocus('profile', onAv ? 0 : i === n + 1 ? 1 + pmActive() : i - 1);
+  else if (k === KEY.DOWN) setFocus('profile', i === 0 ? 1 + pmActive() : onAv ? n + 1 : i + 1);
 }
 // ---------- settings: language, subtitle size and background ----------
 var SUB_SIZES = [{ n: 'Kicsi', v: 1.8 }, { n: 'Közepes', v: 2.4 }, { n: 'Nagy', v: 3.1 }, { n: 'Nagyon nagy', v: 3.9 }];
@@ -1969,7 +2005,14 @@ function pinResetPress() {
   renderSettings();
   toast(T('A gyerekprofil PIN-kódja törölve. Következő megnyitáskor újat kell megadni.'), true, 4000);
 }
-function settingsMaxRow() { return kidsMode() ? 4 : 5; }
+function settingsMaxRow() { return 6; }   // 5 (kids PIN reset) is skipped in a kids profile
+var logoutAsk = false;
+function logoutPress() {
+  if (!logoutAsk) { logoutAsk = true; renderSettings(); return; }
+  logoutAsk = false;
+  show('settings', false);
+  logout();
+}
 function fullAtStart() { try { return localStorage.getItem('fullAtStart') === '1'; } catch (e) { return false; } }
 function toggleFullAtStart() {
   try { localStorage.setItem('fullAtStart', fullAtStart() ? '0' : '1'); } catch (e) {}
@@ -1986,6 +2029,9 @@ function renderSettings() {
   $('s-pinrow').style.display = kidsMode() ? 'none' : '';
   var pinLabel = !kidsPin() ? 'Nincs beállítva' : pinResetAsk ? 'Biztosan? OK: igen' : 'Visszaállítás';
   renderOpts('s-pin', [{ n: pinLabel }], 0, 5, function () { pinResetPress(); });
+  renderOpts('s-acc', [{ n: logoutAsk ? 'Biztosan? OK: igen' : 'Kijelentkezés' }], -1, 6, function () { logoutPress(); });
+  $('s-acc').firstChild.className = 's-opt' + (setRow === 6 ? ' focus' : '');
+  $('s-user').textContent = user || '';
   $('s-full').className = 's-opt' + (fullAtStart() ? ' on' : '') + (setRow === 4 ? ' focus' : '');
   $('s-full').textContent = T(fullAtStart() ? 'Be' : 'Ki');
   $('s-back').className = 's-back' + (setRow === -1 ? ' focus' : '');
@@ -2010,7 +2056,7 @@ function setSubSize(i) {
 }
 var settingsFromProfile = false;
 function openSettings() {
-  pinResetAsk = false;
+  pinResetAsk = false; logoutAsk = false;
   settingsFromProfile = mode === 'profile';
   if (settingsFromProfile) show('profile', false);
   mode = 'settings';
@@ -2050,7 +2096,7 @@ function renderLoginLang() {
 function onLangChange() {
   renderLoginLang();
   if (mode === 'settings') renderSettings();
-  if (mode === 'profile') $('p-prof').textContent = profileName ? T('Profil: ') + profileName : '';
+  if (mode === 'profile') { var fi = focusIdx; renderProfileMenu(); setFocus('profile', fi); }
   if (channels && channels.length) { try { renderList(); renderGuide(); } catch (e) {} }
   if ($('ov').className.indexOf('hidden') < 0) { try { renderOverlay(); } catch (e) {} }
 }
@@ -2077,11 +2123,9 @@ function doLogout() {
     showLogin(T('Kijelentkeztél.'));
   });
 }
-$('p-logout').onclick = logout;
 $('p-close').onclick = closeProfile;
 $('p-exit').onclick = function () { closeProfile(); exitApp(); };
 $('l-profile').onclick = openProfile;
-$('p-switch').onclick = function () { show('profile', false); showProfiles(); };
 
 function exitApp() {
   stopStream();
@@ -2142,22 +2186,24 @@ function chooseProfile() {
   var p = profileList[ppIdx];
   if (!p) return;
   if (p.child) {                                     // into a kids profile: a PIN must exist first
-    if (kidsMode() && (p.local ? kidsLocal() : p.id === profileId)) { show('profiles', false); startApp(); return; }
+    if (kidsMode() && (p.local ? kidsLocal() : p.id === profileId)) { show('profiles', false); show('profile', false); startApp(); return; }
     return kidsGate(false, function () { kidsGate(true, function () { switchProfile(p); }); });
   }
   kidsGate(true, function () { switchProfile(p); });   // out of a kids profile: PIN
 }
 function switchProfile(p) {
-  if (p.local) { setKidsLocal(true); show('profiles', false); startApp(); return; }
+  if (p.local) { setKidsLocal(true); show('profiles', false); show('profile', false); startApp(); return; }
   $('pp-err').textContent = T('Profil betöltése…');
   postJson('/api/profile', { id: p.id, name: p.name }).then(function (r) {
     setKidsLocal(false);
     profileId = r.profileId;
     profileName = r.profileName;
     show('profiles', false);
+    show('profile', false);
     startApp();
   }).catch(function (e) {
     $('pp-err').textContent = T('Nem sikerült a profilváltás: ') + T(e.message);
+    if (mode === 'profile') toast($('pp-err').textContent, false, 5000);
   });
 }
 
@@ -2206,10 +2252,17 @@ document.addEventListener('keydown', function (e) {
     return;
   }
   if (mode === 'settings') {
-    if (k === KEY.UP || k === KEY.DOWN) { pinResetAsk = false; setRow = Math.max(-1, Math.min(settingsMaxRow(), setRow + (k === KEY.UP ? -1 : 1))); renderSettings(); }
+    if (k === KEY.UP || k === KEY.DOWN) {
+      pinResetAsk = false; logoutAsk = false;
+      var sd = k === KEY.UP ? -1 : 1, nr = setRow + sd;
+      if (nr === 5 && kidsMode()) nr += sd;
+      setRow = Math.max(-1, Math.min(settingsMaxRow(), nr));
+      renderSettings();
+    }
     else if ((setRow === -1 || setRow >= 4) && (k === KEY.LEFT || k === KEY.RIGHT)) { /* single button rows */ }
     else if (setRow === 4 && k === KEY.OK) toggleFullAtStart();
     else if (setRow === 5 && k === KEY.OK) pinResetPress();
+    else if (setRow === 6 && k === KEY.OK) logoutPress();
     else if (k === KEY.LEFT || k === KEY.RIGHT) {
       var d = k === KEY.LEFT ? -1 : 1;
       if (setRow === 0) { var li = langIdx() + d; if (li >= 0 && li < LANGS.length) setLang(LANGS[li].id); }
@@ -2222,8 +2275,7 @@ document.addEventListener('keydown', function (e) {
     return;
   }
   if (mode === 'profile') {
-    if (k === KEY.UP) setFocus('profile', focusIdx - 1);
-    else if (k === KEY.DOWN) setFocus('profile', focusIdx + 1);
+    if (k === KEY.UP || k === KEY.DOWN || k === KEY.LEFT || k === KEY.RIGHT) profileMenuKey(k);
     else if (k === KEY.OK) visibleFocusables('profile')[focusIdx].click();
     else if (isBack) closeProfile();
     else return;

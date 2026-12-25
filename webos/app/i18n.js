@@ -12,6 +12,8 @@ if (!LANG_CHOSEN) LANG = /^hu/i.test(navigator.language || '') ? 'hu' : 'en';
 var EN = {
   // header, tabs, list
   'Profil': 'Profile',
+  'aktív': 'active',
+  'Fiók': 'Account',
   'Háttérszolgáltatás hiba: ': 'Background service error: ',
   '\nA böngészőben nincs Widevine.': '\nWidevine is not available in this browser.',
   'Beállítások': 'Settings',

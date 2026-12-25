@@ -101,13 +101,10 @@
 <div id="profile" class="hidden">
   <div class="card p-card">
     <div id="p-close" class="focusable s-back" tabindex="-1" title="Vissza"><svg viewBox="0 0 24 24"><path d="M14.2 6.2 8.4 12l5.8 5.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <div class="p-label">Bejelentkezve mint</div>
-    <div id="p-user"></div>
-    <div id="p-prof" class="p-label"></div>
-    <button id="p-switch" class="focusable secondary">Profilváltás</button>
+    <div id="p-avs"></div>
     <button id="p-settings" class="focusable secondary">Beállítások</button>
-    <button id="p-logout" class="focusable">Kijelentkezés</button>
     <button id="p-exit" class="focusable secondary">Kilépés</button>
+    <div class="p-foot"><span>Bejelentkezve mint</span> <span id="p-user"></span></div>
   </div>
 </div>
 
@@ -129,6 +126,8 @@
         <div class="s-label">Induláskor teljes képernyő</div>
         <div class="s-opts"><span id="s-full" class="s-opt"></span></div>
         <div id="s-pinrow"><div class="s-label">Gyerekprofil PIN-kód</div><div id="s-pin" class="s-opts"></div></div>
+        <div class="s-label">Fiók</div>
+        <div class="s-opts s-accrow"><span id="s-acc"></span><span id="s-user"></span></div>
       </div>
       <div class="s-col s-col-prev">
         <div class="s-preview"><div class="s-scene"></div><div class="s-cap"><span id="s-sample">Ez egy példa felirat, így fog kinézni<br>a tévén nézés közben.</span></div></div>
