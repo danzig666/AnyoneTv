@@ -103,7 +103,7 @@ In the controls, press ▲ to reach the timeline, then ◀ / ▶ to seek (on cha
 directly. Within the last minute the jump is instant, further back the programme is loaded from the start.
 **LIVE ▸▸** jumps back to the live broadcast.
 
-The **TV guide** opens from the tab row, or with the Guide or green key of the remote:
+The **TV guide** opens from the tab row, or with the Guide or green key of the remote; pressing Guide again closes it:
 
 | Key | TV guide |
 |---|---|
