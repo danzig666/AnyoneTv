@@ -10,7 +10,7 @@ var SERVICE_PORT = 47800;
 var IS_TV = typeof window.PalmServiceBridge !== 'undefined';
 var BASE = IS_TV ? 'http://127.0.0.1:' + SERVICE_PORT : location.origin;
 var USE_PROXY = true; // the CDN sends no CORS headers, so media is fetched through the background service
-var ZAP_DELAY = 600;  // ms – wait this long after zapping before the stream starts (DRM session limit)
+var ZAP_DELAY = 600;  // ms – wait this long after zapping before asking for a DRM session (their number is limited)
 var OV_TIMEOUT = 5000;
 var PREVIEW_ON_HOVER = true; // staying on a channel in the list for PREVIEW_DELAY starts a small preview
 var PREVIEW_DELAY = 2000;
@@ -345,10 +345,20 @@ function replacePlayer() {
   oldP.destroy().catch(function () {});
   return withLimit(createPlayer());
 }
+/** Closes the running stream. It takes the TV about half a second, so an already empty player is not closed again. */
+var emptied = null;      // { p: player, done: promise } from the unload until the next load
+function emptyPlayer() {
+  var p = player;
+  if (!emptied || emptied.p !== p) {
+    var e = emptied = { p: p, done: p.unload() };
+    e.done.catch(function () { if (emptied === e) emptied = null; });
+  }
+  return emptied.done;
+}
 /** Closes the previous stream; only the newest start (my) may replace a stuck player. */
 function unloadPlayer(my) {
   var p = player;
-  return withLimit(p.unload()).catch(function (e) {
+  return withLimit(emptyPlayer()).catch(function (e) {
     if (!e.stuck) throw e;
     if (my === playToken && p === player) return replacePlayer();
   });
@@ -514,17 +524,24 @@ function mark(step) {
   if (z && !z[step]) z[step] = Date.now() - zapStart;
 }
 var sessionReady = Promise.resolve();   // the DRM session of the newest start; licence requests wait for it
-/** Sets up the DRM session and loads the stream side by side. */
+/** Sets up the DRM session and loads the stream side by side. With opts.sessionAt (while zapping) the video already
+ *  loads, but the session is only asked for at that time: a channel that is just passed by uses no session. */
 function playAndLoad(ch, opts, my) {
-  playId = Date.now() + '-' + my;
-  var p = player, session = sessionReady = postJson('/api/play', { drmId: ch.drmId, id: playId });
+  var p = player, session = sessionReady = new Promise(function (go) {
+    setTimeout(go, Math.max(0, (opts.sessionAt || 0) - Date.now()));
+  }).then(function () {
+    if (my !== playToken) throw new Error('superseded');
+    playId = Date.now() + '-' + my;
+    return postJson('/api/play', { drmId: ch.drmId, id: playId });
+  });
   session.then(function () { if (my === playToken) mark('session'); }, function () {});
   configureVideo();
   var url = opts.url || ch.manifestUrl;
+  emptied = null;
   var load = opts.seek ? p.load(url, opts.seek) : p.load(url);
   load.then(function () { if (my === playToken) mark('loaded'); }, function () {});
   return session.then(function () { return load; }, function (e) {
-    if (my === playToken && p === player) p.unload().catch(function () {});   // no session: stop loading, report the session's error
+    if (my === playToken && p === player) emptyPlayer();   // no session: stop loading, report the session's error
     throw e;
   });
 }
@@ -606,7 +623,7 @@ function stopStream() {
   clearTimeout(zapTimer);
   clearTimeout(previewTimer);
   show('spinner', false);
-  if (player) player.unload();
+  if (player) emptyPlayer();
   beaconStop();
 }
 
@@ -691,12 +708,14 @@ function zapTo(idx) {
   clearTimeout(tlTimer);
   cu = null;               // catch-up belongs to the previous channel
   cur = idx;
-  playToken++;
-  if (player) player.unload();
-  show('spinner', true);
-  renderOverlay();
   clearTimeout(zapTimer);
-  zapTimer = setTimeout(function () { startStream(cur); }, ZAP_DELAY);
+  if (kidsMode()) {        // the check for blocked programmes comes only once the zapping stops
+    playToken++;
+    if (player) emptyPlayer();
+    show('spinner', true);
+    zapTimer = setTimeout(function () { startStream(cur); }, ZAP_DELAY);
+  } else startStream(cur, { sessionAt: Date.now() + ZAP_DELAY });
+  renderOverlay();
 }
 
 function togglePause() {
