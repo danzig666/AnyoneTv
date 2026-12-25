@@ -74,9 +74,6 @@ var EN = {
   'Jó': 'Good',
   'Minőség': 'Quality',
   'A képminőség az internet sebességéhez igazodik.': 'Picture quality adapts to your internet speed.',
-  'Mindig a csatorna legnagyobb felbontása.': 'Always the channel\'s highest resolution.',
-  'Közepes felbontás, lassabb internethez: több tartalék, kb. fél perccel az élő adás mögött.': 'Medium resolution, for slower internet: bigger safety buffer, about half a minute behind live.',
-  'Kis felbontás, lassú internethez: több tartalék, kb. fél perccel az élő adás mögött.': 'Low resolution, for slow internet: bigger safety buffer, about half a minute behind live.',
   // login
   'Jelentkezz be a OneTV fiókoddal': 'Sign in with your OneTV account',
   'Nem hivatalos alkalmazás OneTV-előfizetőknek': 'Unofficial app for OneTV subscribers',

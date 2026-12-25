@@ -1932,13 +1932,6 @@ var subSizeIdx = 1;
 var SUB_BGS = [{ n: 'Fekete', bg: 'rgba(0,0,0,.78)', sh: 'none' },
   { n: 'Átlátszó', bg: 'transparent', sh: '0 0 .12em #000, 0 0 .12em #000, .06em .06em .1em #000' }];
 var subBgIdx = 0, setRow = 0; // setRow: -1 = back button, 0 = language, 1 = quality, 2 = size, 3 = background, 4 = full screen at start, 5 = kids PIN
-function qualityNote() {
-  var q = getQuality();
-  if (q === 'auto') return T('A képminőség az internet sebességéhez igazodik.');
-  if (q === 'best') return T('Mindig a csatorna legnagyobb felbontása.');
-  return T(q === 'good' ? 'Közepes felbontás, lassabb internethez: több tartalék, kb. fél perccel az élő adás mögött.'
-    : 'Kis felbontás, lassú internethez: több tartalék, kb. fél perccel az élő adás mögött.');
-}
 function qualityIdx() { var q = getQuality(); for (var i = 0; i < QUALITIES.length; i++) if (QUALITIES[i].id === q) return i; return 0; }
 try { var _sb = parseInt(localStorage.getItem('subBg'), 10); if (_sb >= 0 && _sb < SUB_BGS.length) subBgIdx = _sb; } catch (e) {}
 try { var _ss = parseInt(localStorage.getItem('subSize'), 10); if (_ss >= 0 && _ss < SUB_SIZES.length) subSizeIdx = _ss; } catch (e) {}
@@ -1979,7 +1972,7 @@ function langIdx() { for (var i = 0; i < LANGS.length; i++) if (LANGS[i].id === 
 function renderSettings() {
   renderOpts('s-lang', LANGS.map(function (l) { return { n: l.n, raw: true }; }), langIdx(), 0, function (i) { setLang(LANGS[i].id); });
   renderOpts('s-quality', QUALITIES, qualityIdx(), 1, function (i) { setQuality(QUALITIES[i].id); renderSettings(); });
-  $('s-qnote').textContent = qualityNote();
+  $('s-qnote').textContent = getQuality() === 'auto' ? T('A képminőség az internet sebességéhez igazodik.') : '';   // a note for Automatic only
   renderOpts('s-sizes', SUB_SIZES, subSizeIdx, 2, setSubSize);
   renderOpts('s-bgs', SUB_BGS, subBgIdx, 3, setSubBg);
   // reset the kids PIN: only outside a kids profile, confirmed with a second OK
