@@ -457,7 +457,6 @@ function startStream(i, opts) {
     if (mode === 'player') backToList();
     return Promise.resolve();
   }
-  clearTimeout(zapTimer); zapTimer = null;    // a pending zap must not start a second session
   hasPlayed = false;
   if (!opts.recover) { recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null; }
   if (typeof closeTracks === 'function') closeTracks();
@@ -519,7 +518,7 @@ function stopStream() {
   playToken++;
   streamOn = false;
   updatePip();
-  clearTimeout(zapTimer); zapTimer = null;
+  clearTimeout(zapTimer);
   clearTimeout(previewTimer);
   show('spinner', false);
   if (player) player.unload();
@@ -610,7 +609,7 @@ function zapTo(idx) {
   show('spinner', true);
   renderOverlay();
   clearTimeout(zapTimer);
-  zapTimer = setTimeout(function () { zapTimer = null; startStream(cur); }, ZAP_DELAY);
+  zapTimer = setTimeout(function () { startStream(cur); }, ZAP_DELAY);
 }
 
 function togglePause() {
@@ -1639,8 +1638,7 @@ function digit(d) {
     for (var i = 0; i < channels.length; i++) if (channels[i].num === n) {
       if (mode === 'player') {
         tlTarget = null; clearTimeout(tlTimer);
-        if (i !== cur || cu || !streamOn) { cur = i; startStream(i); }   // /api/play closes the previous session itself
-        showOverlay('play');
+        cur = i; stopStream(); startStream(i); showOverlay('play');
       }
       else openPlayer(i);
       return;
@@ -2022,17 +2020,16 @@ document.addEventListener('keydown', function (e) {
 
 // Stop the stream when the app goes to the background (the provider limits concurrent DRM sessions)
 document.addEventListener('visibilitychange', function () {
+  if (mode !== 'player' && mode !== 'browse') return;
   if (document.hidden) {
-    clearTimeout(previewTimer);
-    if (!streamOn && !zapTimer) return;
+    if (!streamOn) return;
     var cp = cuPos();
     resumePos = cp ? cp.pos : 0;
-    stopStream();                       // also with the Profile / Settings panel open: the preview runs behind it
+    stopStream();
     resumeOnShow = true;
   } else if (resumeOnShow) {
     resumeOnShow = false;
-    if (cur < 0 || ['player', 'browse', 'profile', 'settings'].indexOf(mode) < 0) return;
-    startStream(cur, cu ? cuOpts(resumePos) : null);
+    startStream(cur, cu ? cuOpts(resumePos) : null);     // catch-up continues where it was
     if (mode === 'player') showOverlay('play');
   }
 });
