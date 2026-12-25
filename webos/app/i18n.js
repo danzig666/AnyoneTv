@@ -24,6 +24,7 @@ var EN = {
   'Próbáld meg később, vagy válassz másik csatornát.': 'Try again later or choose another channel.',
   'Újrapróbálás: ': 'Trying again in ',
   'Hibakód: ': 'Error code: ',
+  'Most megy: ': 'Now playing: ',
   'Műsorújság': 'TV guide',
   'Kilépsz az appból?': 'Exit the app?',
   'Kilépés': 'Exit',

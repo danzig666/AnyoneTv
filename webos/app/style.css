@@ -642,3 +642,7 @@ body.gpip .g-info { margin-right: 28vw; }
 #notice.small .nt-box { max-width: none; padding: .8vw 1.2vw; background: none; font-size: .95vw; }
 #notice.small #nt-title { font-size: 1.2vw; margin-bottom: .3vw; }
 #notice.small #nt-time { font-size: 1.2vw; margin-top: .5vw; }
+
+/* channel of the small picture in the list, while another channel is selected */
+#pip-name { position: fixed; z-index: 3; margin: .7vw; padding: .3vw .8vw; border-radius: .5vw; background: rgba(13,16,22,.85); color: #fff; font-size: 1.05vw; pointer-events: none; }
+#pip-name.hidden { display: none; }

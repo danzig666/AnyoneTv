@@ -85,7 +85,6 @@ function openGuide(keep) {
   if (!channels.length || (mode !== 'browse' && mode !== 'player')) return;
   var fromPlayer = mode === 'player', at = cur;
   if (!fromPlayer && sel >= 0 && view()[sel] != null) at = view()[sel];
-  clearTimeout(previewTimer);
   closeSide(); show('zapbar', false); hideOverlay(); show('spinner', false);
   ddOpen = detailOpen = videoFocus = false;
   mode = 'guide';
