@@ -122,7 +122,7 @@ A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) 
 A fülek sorának jobb végén:
 
 - a **profil gomb** (az aktív profil képe és neve) a „Ki nézi?” képernyőt nyitja: ◀ / ▶ választ, OK-ra átvált;
-  ▼-ra érhető el a **Kijelentkezés**, a Vissza visszavisz a listára
+  ▼-ra érhető el a **Kijelentkezés**, alatta látszik, melyik fiókkal vagy bejelentkezve; a Vissza visszavisz a listára
 - a **fogaskerék** a **Beállításokat** nyitja (nyelv, minőség minden csatornára: Automatikus / Legjobb / Jó / Gyenge,
   feliratméret és -háttér, induláskor teljes képernyő, gyerekprofil PIN-kód)
 - a **Kilépés** gomb (kijelölve piros) bezárja az appot

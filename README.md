@@ -122,7 +122,8 @@ The **TV guide** opens from the tab row, or with the Guide or green key of the r
 At the right end of the tab row:
 
 - the **profile button** (picture and name of the active profile) opens the "Who's watching?" screen: choose a profile
-  with ◀ / ▶ and press OK to switch; ▼ reaches **Sign out**, Back returns to the list
+  with ◀ / ▶ and press OK to switch; ▼ reaches **Sign out**, under it you see which account is signed in;
+  Back returns to the list
 - the **gear** opens the **Settings** (language, quality for all channels: Automatic / Best / Good / Low, subtitle size
   and background, full screen at start, Kids profile PIN)
 - the **Exit** button (red when selected) closes the app

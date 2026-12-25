@@ -668,4 +668,6 @@ body.browse .l-head { padding-right: 0; }
 #topbar .hbtn-exit.focus { background: #d9363e; }
 /* Profile picker: Sign out under the profiles */
 #pp-logout { margin-top: 1vw; padding: .7vw 2.6vw; font-size: 1em; border-radius: .7vw; background: #2a3142; color: #e6eaf2; border: none; font-weight: 600; font-family: inherit; }
+#pp-acct { color: #8a93a6; font-size: .85em; margin-top: -1vw; }
+#pp-acct:empty { display: none; }
 #pp-logout.focus { background: #00a4b2; color: #fff; box-shadow: 0 0 0 .22vw #fff; }

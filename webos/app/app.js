@@ -2141,6 +2141,14 @@ function showProfiles(keep) {
   });
   if (keep) ppIdx = keepIdx;
   $('pp-logout').style.display = profileId || kidsLocal() || user ? '' : 'none';
+  var acct = $('pp-acct');
+  acct.textContent = '';
+  if (user) {
+    acct.appendChild(document.createTextNode(T('Bejelentkezve: ')));
+    var b = document.createElement('b');
+    b.textContent = String(user);
+    acct.appendChild(b);
+  }
   show('profiles', true);
   renderProfiles();
 }
