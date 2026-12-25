@@ -338,7 +338,7 @@ function createPlayer() {
 }
 function bindVideo(v) {
   function on(type, fn) { v.addEventListener(type, function () { if (v === video) fn(); }); }
-  on('playing', function () { if (mode !== 'browse' || view()[sel] === cur) setPreviewHidden(false); show('spinner', false); updatePlayBtn(); hasPlayed = true; recoverOk(); });
+  on('playing', function () { if (previewWanted()) setPreviewHidden(false); show('spinner', false); updatePlayBtn(); hasPlayed = true; recoverOk(); });
   on('play', updatePlayBtn);
   on('pause', updatePlayBtn);
   on('ended', onVideoEnded);
@@ -753,9 +753,16 @@ function setPreviewHidden(h) {
   video.volume = h ? 0 : 1;
 }
 /** Preview: staying on the selected row for PREVIEW_DELAY starts that channel small. */
+/** On another channel's row the running preview is hidden. On the tabs it goes on, unless the chosen list does not have its channel. */
+function previewWanted() { return mode !== 'browse' || (sel >= 0 ? view()[sel] === cur : view().indexOf(cur) >= 0); }
+function updatePreview() {
+  if (mode !== 'browse' || !streamOn) return;
+  if (!previewWanted()) setPreviewHidden(true);
+  else if (hasPlayed) setPreviewHidden(false);      // still loading: shown when it plays
+}
 function schedulePreview() {
   clearTimeout(previewTimer);
-  if (mode === 'browse' && sel >= 0 && streamOn) setPreviewHidden(view()[sel] !== cur);
+  updatePreview();
   if (!PREVIEW_ON_HOVER || mode !== 'browse' || sel < 0) return;
   var idx = view()[sel];
   if (idx == null || (idx === cur && streamOn)) return;
@@ -1679,7 +1686,7 @@ function browseKey(k, isBack) {
   else if (detailOpen && (k === KEY.UP || k === KEY.DOWN)) {
     // the full description is visible: Down goes straight to the mini video
     if (k === KEY.DOWN && streamOn) { videoFocus = true; renderList(); }
-    else if (k === KEY.UP) { detailOpen = false; heartFocus = false; sel = -1; headIdx = 4; renderList(); } // up: the Profile button
+    else if (k === KEY.UP) { detailOpen = false; heartFocus = false; sel = -1; headIdx = 4; renderList(); schedulePreview(); } // up: the Profile button
   }
   else if (k === KEY.UP) moveSel(-1);
   else if (k === KEY.DOWN) moveSel(1);
@@ -1701,7 +1708,7 @@ function browseKey(k, isBack) {
   }
   else if (isBack && detailOpen) { detailOpen = false; renderList(); }
   else if (isBack && (heartFocus || restartFocus)) { heartFocus = restartFocus = false; renderList(); }
-  else if (isBack) { sel = -1; headIdx = headHome(); renderList(); }   // first up to the category / tab row; Back there asks to exit
+  else if (isBack) { sel = -1; headIdx = headHome(); renderList(); schedulePreview(); }   // first up to the category / tab row; Back there asks to exit
   else return false;
   return true;
 }
