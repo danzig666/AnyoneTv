@@ -776,8 +776,11 @@ function zapView() {
   var v = view();
   return v.length ? v : view('all');
 }
+/** False if the current list (e.g. a category) has only this channel: no previous / next then. */
+function hasNeighbours() { var v = zapView(); return v.length > 1 && v.indexOf(cur) >= 0; }
 function zap(delta) {
   var v = zapView();
+  if (v.length === 1 && v[0] === cur) return;   // do not restart the same channel
   var pos = v.indexOf(cur);
   zapTo(pos < 0 ? v[0] : v[(pos + delta + v.length) % v.length]);
 }
@@ -849,6 +852,8 @@ function renderOverlay() {
   }
   renderTimeline();
   updatePlayBtn();
+  if (!streamOn && ovFocus === 'gear') ovFocus = 'next';
+  if ((ovFocus === 'prev' || ovFocus === 'next') && !hasNeighbours()) ovFocus = 'play';   // these buttons are not there
   renderNeighbours();
   ['back', 'prev', 'play', 'next'].forEach(function (k) {
     $('ov-' + k).className = 'ovbtn ' + (k === 'back' ? 'back round' : 'round' + (k === 'play' ? ' big' : '')) + (ovFocus === k ? ' focus' : '');
@@ -856,7 +861,6 @@ function renderOverlay() {
   var gl = goLiveShown();
   if (!gl && ovFocus === 'golive') ovFocus = 'play';
   $('ov-golive').className = 'ovbtn pill' + (gl ? '' : ' hidden') + (ovFocus === 'golive' ? ' focus' : '');
-  if (!streamOn && ovFocus === 'gear') ovFocus = 'next';
   $('ov-gear').className = 'ovbtn round side' + (streamOn ? '' : ' hidden') + (ovFocus === 'gear' ? ' focus' : '') + (trkOpen ? ' open' : '');
 }
 // ---------- timeline (seeking within the programme) ----------
@@ -947,7 +951,7 @@ function renderNeighbours() {
   var n = v.length;
   [['prev', -1], ['next', 1]].forEach(function (d) {
     var el = $('ov-nb-' + d[0]);
-    var ch = n > 1 && pos >= 0 ? channels[v[(pos + d[1] + n) % n]] : null;
+    var ch = hasNeighbours() ? channels[v[(pos + d[1] + n) % n]] : null;
     el.style.display = ch ? '' : 'none';
     if (!ch) return;
     setLogo(el.querySelector('img'), ch.logo);
@@ -1322,7 +1326,7 @@ function playerKey(k, isBack) {
     showOverlay('play'); return true; // any other key: show the overlay
   }
   if (trkOpen) { tracksKey(k); showOverlay(); return true; }
-  var row = ['prev', 'play', 'next'];
+  var row = hasNeighbours() ? ['prev', 'play', 'next'] : ['play'];
   if (goLiveShown()) row.unshift('golive');
   if (streamOn) row.push('gear');
   var hasBar = tlAvailable();
