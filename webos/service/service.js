@@ -13,27 +13,34 @@ try { config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), '
 
 function log(m) { console.log('[onetv] ' + m); }
 
-// The state (credentials, tokens, device ID) must survive restarts and app updates. As in ytnative:
-// first a folder of its own next to the apps (rooted TVs), then the service folder (Developer Mode,
-// where the jail does not let us write next to the apps), /tmp only as the last resort (cleared on reboot).
-var STATE_PATHS = ['/media/developer/com.anyonetv.player-data/state.json', path.join(__dirname, 'state.json'), '/tmp/com.anyonetv.player.state.json'];
+// The state (credentials, tokens, device ID) must never get lost: a new sign-in without the device ID takes
+// another of the few device slots of the OneTV account. So a copy is kept in every place that can be written,
+// and the newest readable one counts. The service runs in a jail that sees only its own folder and
+// /media/internal (also on rooted TVs); the folder next to the apps is for a service started outside the jail.
+// /tmp is cleared on reboot: only if nothing else works.
+var STATE_PATHS = ['/media/internal/.com.anyonetv.player/state.json', path.join(__dirname, 'state.json'), '/media/developer/com.anyonetv.player-data/state.json'];
+var STATE_TMP = '/tmp/com.anyonetv.player.state.json';
 // private (0600), except as root: a file saved as root must stay readable if the service later runs as its jail user
 var FILE_MODE = process.getuid && process.getuid() !== 0 ? 384 : 420;
+var knownDeviceId = '';
 function readState(p) {
   try {
     var s = JSON.parse(fs.readFileSync(p, 'utf8'));
-    return s && typeof s === 'object' ? { path: p, time: fs.statSync(p).mtimeMs, state: s } : null;
-  } catch (e) { return null; }
+    return s && typeof s === 'object' ? { time: fs.statSync(p).mtimeMs, state: s } : null;
+  } catch (e) {
+    if (e.code !== 'ENOENT') log('state not readable: ' + p + ' (' + (e.code || 'damaged') + ')');
+    return null;
+  }
 }
 function loadState() {
-  // the newest one counts: a save may have ended up in a later place
-  var found = STATE_PATHS.map(readState).filter(Boolean).sort(function (a, b) { return b.time - a.time; })[0];
-  if (found) {
-    if (found.path !== STATE_PATHS[0]) saveState(found.state);   // move it to the best place
-    return found.state;
-  }
+  var found = STATE_PATHS.concat(STATE_TMP).map(readState).filter(Boolean).sort(function (a, b) { return b.time - a.time; });
+  found.forEach(function (f) { if (!knownDeviceId && f.state.deviceId) knownDeviceId = f.state.deviceId; });
   // first start: device ID from config.json (--my build), so no new device slot is used
-  return { deviceId: (config.session && config.session.deviceId) || '' };
+  if (!knownDeviceId) knownDeviceId = (config.session && config.session.deviceId) || '';
+  if (!found.length) return { deviceId: knownDeviceId };
+  var state = found[0].state;
+  saveState(state);   // brings all copies up to date, also with the device ID
+  return state;
 }
 function writeState(p, text) {
   try { fs.mkdirSync(path.dirname(p)); } catch (e) {}
@@ -47,15 +54,14 @@ function writeState(p, text) {
   }
 }
 function saveState(s) {
+  if (s.deviceId) knownDeviceId = s.deviceId;
+  else s.deviceId = knownDeviceId;                      // never save a state that forgets the device
   var text = JSON.stringify(s);
-  for (var i = 0; i < STATE_PATHS.length; i++) {
-    try { writeState(STATE_PATHS[i], text); } catch (e) { continue; }
-    if (i === 2) log('warning: state can only be saved to /tmp');
-    // no old copies of the login elsewhere
-    STATE_PATHS.forEach(function (p, j) { if (j !== i) try { fs.unlinkSync(p); } catch (e) {} });
-    return;
-  }
-  log('state cannot be saved');
+  var saved = STATE_PATHS.filter(function (p) {
+    try { writeState(p, text); return true; } catch (e) { return false; }
+  });
+  if (saved.length) { try { fs.unlinkSync(STATE_TMP); } catch (e) {} return; }
+  try { writeState(STATE_TMP, text); log('warning: state can only be saved to /tmp'); } catch (e) { log('state cannot be saved'); }
 }
 
 var proxy = null;

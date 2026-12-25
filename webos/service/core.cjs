@@ -395,8 +395,9 @@ function createProxy(o) {
         if (sess !== st) { mergeSession(sess); persist(); }
         return state.accessToken;
       }, function (e) {
-        if (e.isApiError && (e.status === 401 || e.status === 403) && e.code !== 20007) {
+        if (e.isApiError && (e.status === 401 || e.status === 403) && e.code !== 20007 && !(e.body && e.body.html)) {
           // the stored password no longer works (e.g. it was changed): sign out
+          // (an HTML page is the firewall blocking the request, not an answer about the password: keep the login)
           log('login failed, signing out: ' + e.message);
           clearLogin();
           throw needLogin();
@@ -417,7 +418,7 @@ function createProxy(o) {
     if (e.code === 20007) return 'Elérted az eszközkorlátot. Törölj egy régi eszközt a OneTV fiókodban.';
     if (e.code === 20001 || e.code === 20002) return 'A OneTV fiók megszűnt vagy fel van függesztve.';
     if (e.code === 20004) return 'Ez az eszköz le van tiltva a OneTV fiókodban.';
-    if (e.status === 401 || e.status === 403 || e.status === 400) return 'Hibás e-mail cím vagy jelszó.';
+    if ((e.status === 401 || e.status === 403 || e.status === 400) && !(e.body && e.body.html)) return 'Hibás e-mail cím vagy jelszó.';
     return 'Bejelentkezési hiba (' + e.message + ')';
   }
   /** Sign in with new credentials: they are saved only on success. */
