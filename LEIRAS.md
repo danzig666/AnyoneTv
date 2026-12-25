@@ -117,6 +117,8 @@ A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) 
 | Zöld / sárga | Vissza a jelenhez / csak a kedvencek |
 | Vissza | Fel a napokhoz, majd kilépés; műsornézésből vissza a műsorújságba |
 
+![Műsorújság](docs/images/guide.png)
+
 A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt: profilváltás, beállítások
 (nyelv, minőség minden csatornára: Automatikus / Legjobb / Jó / Gyenge, feliratméret és -háttér, induláskor teljes képernyő,
 gyerekprofil PIN-kód), kijelentkezés és kilépés az appból.

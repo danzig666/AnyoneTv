@@ -117,6 +117,8 @@ The **TV guide** opens from the tab row, or with the Guide or green key of the r
 | Green / yellow | Back to now / favourites only |
 | Back | Up to the days, then close; while watching, back to the guide |
 
+![TV guide](docs/images/guide.png)
+
 The profile button (picture and name of the active profile) at the right end of the tab row opens the **Profile** menu: profile switch, settings
 (language, quality for all channels: Automatic / Best / Good / Low, subtitle size and background, full screen at start,
 Kids profile PIN), sign out and exit.
