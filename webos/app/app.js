@@ -10,7 +10,7 @@ var SERVICE_PORT = 47800;
 var IS_TV = typeof window.PalmServiceBridge !== 'undefined';
 var BASE = IS_TV ? 'http://127.0.0.1:' + SERVICE_PORT : location.origin;
 var USE_PROXY = true; // the CDN sends no CORS headers, so media is fetched through the background service
-var ZAP_DELAY = 900;  // ms – wait this long after zapping before the stream starts (DRM session limit)
+var ZAP_DELAY = 600;  // ms – wait this long after zapping before the stream starts (DRM session limit)
 var OV_TIMEOUT = 5000;
 var PREVIEW_ON_HOVER = true; // staying on a channel in the list for PREVIEW_DELAY starts a small preview
 var PREVIEW_DELAY = 2000;
@@ -301,10 +301,19 @@ function createPlayer() {
     var T = shaka.net.NetworkingEngine.RequestType;
     p.getNetworkingEngine().registerRequestFilter(function (type, req) {
       if (USE_PROXY && (type === T.MANIFEST || type === T.SEGMENT)) req.uris = req.uris.map(toProxy);
+      if (type === T.LICENSE) return sessionReady;    // the stream loads while the DRM session is still being set up
     });
     // a replaced player may still send events: ignore them
     p.addEventListener('error', function (e) { if (p === player) onPlayerError(e.detail); });
-    p.addEventListener('buffering', function (e) { if (p === player) show('spinner', mode === 'player' && e.buffering); });
+    p.addEventListener('buffering', function (e) {
+      if (p !== player) return;
+      show('spinner', mode === 'player' && e.buffering);
+      if (e.buffering) { startBuffering = starting; return; }
+      if (!startBuffering) return;          // also reported once before the stream loads: that is not the start
+      starting = startBuffering = false;
+      mark('plays');
+      p.configure({ streaming: { rebufferingGoal: REBUFFER } });
+    });
   });
 }
 function bindVideo(v) {
@@ -497,6 +506,29 @@ function seekBy(sec) {
 }
 function mmss(sec) { sec = Math.floor(sec); var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(sec % 60); }
 
+// Steps of the last channel starts with their times in ms, to see what takes long (readable in the debugger).
+var zapTimes = [], zapStart = 0;
+function mark(step) {
+  if (!step) { zapStart = Date.now(); zapTimes.push({}); if (zapTimes.length > 20) zapTimes.shift(); return; }
+  var z = zapTimes[zapTimes.length - 1];
+  if (z && !z[step]) z[step] = Date.now() - zapStart;
+}
+var sessionReady = Promise.resolve();   // the DRM session of the newest start; licence requests wait for it
+/** Sets up the DRM session and loads the stream side by side. */
+function playAndLoad(ch, opts, my) {
+  playId = Date.now() + '-' + my;
+  var p = player, session = sessionReady = postJson('/api/play', { drmId: ch.drmId, id: playId });
+  session.then(function () { if (my === playToken) mark('session'); }, function () {});
+  configureVideo();
+  var url = opts.url || ch.manifestUrl;
+  var load = opts.seek ? p.load(url, opts.seek) : p.load(url);
+  load.then(function () { if (my === playToken) mark('loaded'); }, function () {});
+  return session.then(function () { return load; }, function (e) {
+    if (my === playToken && p === player) p.unload().catch(function () {});   // no session: stop loading, report the session's error
+    throw e;
+  });
+}
+
 function startStream(i, opts) {
   opts = opts || {};
   var ch = channels[i];
@@ -513,13 +545,14 @@ function startStream(i, opts) {
   if (!opts.recover) { recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null; }
   if (typeof closeTracks === 'function') closeTracks();
   var my = ++playToken;
+  starting = true; startBuffering = false;
+  mark();
   streamOn = true;
   updatePip();
   show('spinner', true);
   try { localStorage.setItem('lastChannel', ch.drmId); } catch (e) {}
   return unloadPlayer(my)
-    .then(function () { if (my === playToken) { playId = Date.now() + '-' + my; return postJson('/api/play', { drmId: ch.drmId, id: playId }); } })
-    .then(function () { if (my === playToken) { configureVideo(); return opts.seek ? player.load(opts.url || ch.manifestUrl, opts.seek) : player.load(opts.url || ch.manifestUrl); } })
+    .then(function () { if (my === playToken) { mark('unloaded'); return playAndLoad(ch, opts, my); } })
     .then(function () {
       if (my === playToken) { applyQuality(); applyTrackPrefs(); ensurePlaying(); }
       if (my !== playToken || !opts.seek) return;
@@ -940,6 +973,8 @@ function sideKey(k, isBack) {
 // Pre-buffering is always on; the live delay is 15 s for auto / top resolution and 30 s for the lower ones.
 var BUFFER_AHEAD = 45;   // seconds of video loaded ahead
 var REBUFFER = 8;        // after a stall, wait for this many seconds before playing on
+var START_BUFFER = 2;    // a new channel starts with this many: with 8 the first picture stood still for seconds
+var starting = false, startBuffering = false;    // from the start of a stream until it first plays
 // seconds behind the live edge (room for the buffer on live streams; OneTV keeps only 60 s behind live)
 var LIVE_DELAY_TOP = 15, LIVE_DELAY_LOWER = 30;
 var DEFAULT_HEIGHTS = [1080, 720, 404];   // shown before any channel has been played
@@ -1007,7 +1042,7 @@ function configureVideo() {
   var ch = cur >= 0 ? channels[cur] : null;
   var known = ch && chHeights[ch.drmId];
   player.configure({
-    streaming: { bufferingGoal: BUFFER_AHEAD, rebufferingGoal: REBUFFER },
+    streaming: { bufferingGoal: BUFFER_AHEAD, rebufferingGoal: starting ? START_BUFFER : REBUFFER },
     manifest: { defaultPresentationDelay: liveDelay(heightsFor(ch, false)) },
     abr: { restrictions: known ? qualityRestrictions(known) : { minHeight: 0, maxHeight: Infinity } },
   });
