@@ -511,19 +511,24 @@ function createProxy(o) {
     }).then(function (r) { log('teardown ' + s.drmId + ': HTTP ' + r.status); }, function (e) { log('teardown hiba: ' + e.message); });
   }
 
+  /** Marks an answer in which OneTV refuses the stream, so that the app can explain it: { limit, code }. */
+  function asRefusal(e) {
+    if (e.isApiError && e.status >= 400 && e.status < 500) {
+      var b = e.body || {};
+      e.refused = { limit: b.errorCode === 1007 || b.code === 1007 || e.status === 429, code: e.code != null ? String(e.code) : 'HTTP ' + e.status };
+    }
+    throw e;
+  }
   var playId = null;   // id of the stream the app asked for last
   function startPlayback(drmId, id) {
     playId = id || null;
-    return teardown().then(token).then(function (at) { return api.getContentToken(at, drmId); }).then(function (ct) {
+    return teardown().then(token).then(function (at) { return api.getContentToken(at, drmId).catch(asRefusal); }).then(function (ct) {
       if (!ct || !ct.content_token) throw new Error('No content_token in the response');
       return api.setupDrmSession(ct.content_token).then(function (setup) {
         if (!setup || !setup.sessionToken) throw new Error('No sessionToken in the session setup response');
         drm = { contentToken: ct.content_token, sessionToken: setup.sessionToken, renewing: false, drmId: drmId };
         log('DRM session ready: ' + drmId);
-      }, function (e) {
-        if (e.body && e.body.errorCode === 1007) throw new Error('Túl sok egyidejű DRM munkamenet (1007). Várj kb. 5 percet.');
-        throw e;
-      });
+      }, asRefusal);
     });
   }
 
@@ -659,7 +664,7 @@ function createProxy(o) {
     var path = new URL(req.url, 'http://x').pathname;
     var fail = function (e) {
       if (!e.needLogin && path !== '/api/login') log('HIBA ' + path + ': ' + e.message);
-      if (!res.headersSent) json(res, e.status === 401 || e.status === 400 ? e.status : 500, { error: e.message, needLogin: !!e.needLogin });
+      if (!res.headersSent) json(res, e.status === 401 || e.status === 400 ? e.status : 500, { error: e.message, needLogin: !!e.needLogin, refused: e.refused });
     };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' });
