@@ -85,9 +85,11 @@ function api(path, opts) {
 function postJson(path, body) {
   return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 }
+var playId = null;   // the stream last started through /api/play; a stop names it, so a late one cannot close a newer stream
 function beaconStop() {
-  if (navigator.sendBeacon) navigator.sendBeacon(BASE + '/api/stop');
-  else fetch(BASE + '/api/stop', { method: 'POST' });
+  var url = BASE + '/api/stop' + (playId ? '?id=' + playId : '');
+  if (navigator.sendBeacon) navigator.sendBeacon(url);
+  else fetch(url, { method: 'POST' });
 }
 
 function nowNext(ch) {
@@ -476,7 +478,7 @@ function startStream(i, opts) {
   show('spinner', true);
   try { localStorage.setItem('lastChannel', ch.drmId); } catch (e) {}
   return player.unload()
-    .then(function () { if (my === playToken) return postJson('/api/play', { drmId: ch.drmId }); })
+    .then(function () { if (my === playToken) { playId = Date.now() + '-' + my; return postJson('/api/play', { drmId: ch.drmId, id: playId }); } })
     .then(function () { if (my === playToken) { configureVideo(); return opts.seek ? player.load(opts.url || ch.manifestUrl, opts.seek) : player.load(opts.url || ch.manifestUrl); } })
     .then(function () {
       if (my === playToken) { applyQuality(); applyTrackPrefs(); ensurePlaying(); }
@@ -1688,6 +1690,9 @@ function showLogin(msg) {
   $('lg-pass').value = '';
   renderLoginLang();
   setFocus('login', $('lg-user').value ? 1 : 0);
+  // no saved device ID: signing in takes a new device slot of the account
+  $('lg-newdev').style.display = 'none';
+  api('/api/status').then(function (st) { $('lg-newdev').style.display = st.newDevice ? '' : 'none'; }).catch(function () {});
 }
 
 function submitLogin() {

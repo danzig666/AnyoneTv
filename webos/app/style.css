@@ -449,6 +449,7 @@ body.browse #detail { left: 48vw; width: 47vw; }
 #settings .s-legal { margin-top: 1.4vw; font-size: .6em; line-height: 1.4; color: #6f7a90; text-align: center; }
 
 #login .lg-about { font-size: .62em; line-height: 1.45; color: #8a95ab; margin: -.2em 0 1em; }
+#login #lg-newdev { color: #ffc46b; }
 
 /* error messages always appear at the top of the screen, regardless of scrolling */
 #toast { position: fixed !important; top: 2vw; z-index: 200; }
