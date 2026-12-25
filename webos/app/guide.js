@@ -195,10 +195,10 @@ function stripOk() {
 }
 
 function guideKey(k, isBack) {
+  if (k === KEY.GUIDE) { closeGuide(); return true; }   // the same button opens and closes it
   if (g.more) {
     if (isBack || k === KEY.OK || k === KEY.INFO || k === KEY.I) g.more = false; else return true;
   }
-  else if (k === KEY.GUIDE) { closeGuide(); return true; }
   else if (k === KEY.GREEN || k === KEY.G) { guideNow(); g.zone = 'grid'; }
   else if (k === KEY.YELLOW) { if (!kidsMode()) guideFavs(); }
   else if (k === KEY.RW || k === KEY.FF) {
@@ -395,5 +395,7 @@ $('g-next').onclick = function () { guideShift(1); renderGuide(); };
 $('g-close').onclick = closeGuide;
 $('g-pip').onclick = function () { if (streamOn) { g.ret = 'player'; closeGuide(); } };
 $('g-more').onclick = function () { g.more = false; renderGuide(); };
+// webOS opens its own guide for the Guide button, unless the app's window asks for the key
+try { if (window.PalmSystem && PalmSystem.setWindowProperty) PalmSystem.setWindowProperty('_WEBOS_ACCESS_POLICY_KEYS_GUIDE', 'true'); } catch (e) {}
 $('tab-guide').onclick = function () { openGuide(); };
 setInterval(function () { if (mode === 'guide') renderGuide(); }, 20000);
