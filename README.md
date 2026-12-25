@@ -19,7 +19,7 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 - Favourites, category filter, profile selection ("Who's watching?") and a PIN-protected Kids profile
 - Channel switching with CH+ / CH−, number keys or a side channel list (◀); small preview while browsing
 - Hungarian subtitles on/off, adjustable subtitle size and background
-- Gear menu in the player: quality (Automatic, Best, Good: up to 720p, Low: up to 480p), subtitles and audio track
+- Gear menu in the player: quality for the current channel (Automatic, or one of its real resolutions), subtitles and audio track
 - Video is always pre-buffered, so short network dips do not stall playback
 - Hungarian and English user interface
 - LG Magic Remote support (pointer, scroll wheel)
@@ -117,7 +117,7 @@ The **TV guide** opens from the tab row, or with the Guide or green key of the r
 | Back | Up to the days, then close; while watching, back to the guide |
 
 The profile button (picture and name of the active profile) at the right end of the tab row opens the **Profile** menu: profile switch, settings
-(language, quality, subtitle size and background) and sign out.
+(language, quality for all channels: Automatic / Best / Good / Low, subtitle size and background) and sign out.
 
 ## Kids profile
 

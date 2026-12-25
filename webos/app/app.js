@@ -625,6 +625,7 @@ function startStream(i, opts) {
   }
   clearNotice();
   hasPlayed = false;
+  if (chPick && chPick.drmId !== ch.drmId) chPick = null;
   if (!opts.recover) { recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null; }
   if (typeof closeTracks === 'function') closeTracks();
   var my = ++playToken;
@@ -1074,9 +1075,11 @@ var START_PHASE = 10000; // ms after it first plays; only then does REBUFFER app
 var starting = false, startBuffering = false;
 // seconds behind the live edge (room for the buffer on live streams; OneTV keeps only 60 s behind live)
 var LIVE_DELAY_TOP = 15, LIVE_DELAY_LOWER = 30;
-// The same four levels on every channel; "good" and "poor" are upper limits, whatever resolutions the channel has.
+// Settings: the same four levels for all channels. The gear menu shows the real resolutions of the channel instead;
+// a choice there counts for that channel only, until another one is watched.
 var QUALITIES = [{ id: 'auto', n: 'Automatikus' }, { id: 'best', n: 'Legjobb' }, { id: 'good', n: 'Jó' }, { id: 'poor', n: 'Gyenge' }];
-var QUALITY_MAX = { good: 720, poor: 480 };
+var QUALITY_COUNT = 3;   // resolutions in the gear menu
+var chPick = null;       // { drmId, h: height or 'auto' } chosen in the gear menu
 var chHeights = {};      // drmId -> sorted distinct video heights (desc), remembered across sessions
 try { chHeights = JSON.parse(localStorage.getItem('chHeights') || '{}') || {}; } catch (e) { chHeights = {}; }
 function getQuality() {
@@ -1087,12 +1090,15 @@ function getQuality() {
   var h = parseInt(q, 10);                                                         // 0.1.3 and before: a resolution
   return !(h > 0) ? 'auto' : h > 720 ? 'best' : h > 480 ? 'good' : 'poor';
 }
-/** Distinct heights of the loaded stream (desc), or null. */
+/** Distinct heights of the loaded stream (desc), or null. After a stall Shaka leaves a resolution out for a while:
+ *  the ones seen since the stream was loaded are kept, so the levels do not shift meanwhile. */
+var seenHeights = [], seenUri = null;
 function loadedHeights() {
   if (!player || !player.getVariantTracks) return null;
-  var seen = {}, out = [];
-  player.getVariantTracks().forEach(function (t) { if (t.height && !seen[t.height]) { seen[t.height] = 1; out.push(t.height); } });
-  return out.length ? out.sort(function (a, b) { return b - a; }) : null;
+  var uri = player.getAssetUri();
+  if (uri !== seenUri) { seenUri = uri; seenHeights = []; }
+  player.getVariantTracks().forEach(function (t) { if (t.height && seenHeights.indexOf(t.height) < 0) seenHeights.push(t.height); });
+  return seenHeights.length ? seenHeights.sort(function (a, b) { return b - a; }).slice() : null;
 }
 function rememberHeights() {
   var h = loadedHeights();
@@ -1100,15 +1106,30 @@ function rememberHeights() {
   chHeights[channels[cur].drmId] = h;
   try { localStorage.setItem('chHeights', JSON.stringify(chHeights)); } catch (e) {}
 }
+/** The gear menu's choice for the current channel, or null. */
+function pickedHeight() { var ch = cur >= 0 ? channels[cur] : null; return ch && chPick && chPick.drmId === ch.drmId ? chPick.h : null; }
+/** The resolution that is wanted on a channel with these heights (desc), or 'auto'. */
+function wantedHeight(heights) {
+  var p = pickedHeight(), q = getQuality(), n = heights.length;
+  if (p) return p === 'auto' || heights.indexOf(p) >= 0 ? p : heights[0];
+  if (q === 'auto') return 'auto';
+  if (q === 'best') return heights[0];
+  // good: the middle one, with only two (or one) the better; poor: the third, or the lowest there is
+  return q === 'good' ? heights[n > 2 ? 1 : 0] : heights[Math.min(n, QUALITY_COUNT) - 1];
+}
 function qualityRestrictions(heights) {
-  var r = { minHeight: 0, maxHeight: Infinity }, q = getQuality();
-  if (q === 'auto' || !heights || !heights.length) return r;
-  if (q === 'best') { r.minHeight = heights[0]; return r; }
-  // the highest one within the limit, or the lowest if all are above it; may still step down
-  r.maxHeight = heights.filter(function (h) { return h <= QUALITY_MAX[q]; })[0] || heights[heights.length - 1];
+  var r = { minHeight: 0, maxHeight: Infinity };
+  var h = heights && heights.length ? wantedHeight(heights) : 'auto';
+  if (h === 'auto') return r;
+  if (h === heights[0] && (pickedHeight() || getQuality() === 'best')) r.minHeight = h;   // always the best
+  else r.maxHeight = h;                                                                  // upper limit, may still step down
   return r;
 }
-function liveDelay() { return QUALITY_MAX[getQuality()] ? LIVE_DELAY_LOWER : LIVE_DELAY_TOP; }
+function liveDelay() {
+  var p = pickedHeight(), q = getQuality(), ch = cur >= 0 ? channels[cur] : null;
+  var lower = p ? p !== 'auto' && p < ((ch && chHeights[ch.drmId]) || [p])[0] : q === 'good' || q === 'poor';
+  return lower ? LIVE_DELAY_LOWER : LIVE_DELAY_TOP;
+}
 /** Before each load: buffer sizes, live delay and (if this channel's heights are known) quality limits. */
 function configureVideo() {
   if (!player) return;
@@ -1126,9 +1147,18 @@ function applyQuality() {
   rememberHeights();
   try { player.configure({ abr: { restrictions: qualityRestrictions(loadedHeights()) } }); } catch (e) { console.log('quality error', e); }
 }
+/** From Settings: for all channels. */
 function setQuality(id) {
+  changeQuality(function () {
+    chPick = null;
+    try { localStorage.setItem('videoQuality', String(id)); localStorage.removeItem('slowNet'); } catch (e) {}
+  });
+}
+/** From the gear menu: for the channel being watched. */
+function pickHeight(h) { changeQuality(function () { chPick = { drmId: channels[cur].drmId, h: h }; }); }
+function changeQuality(change) {
   var oldDelay = liveDelay();
-  try { localStorage.setItem('videoQuality', String(id)); localStorage.removeItem('slowNet'); } catch (e) {}
+  change();
   if (!player || !streamOn) return;
   configureVideo();
   // the live delay only takes effect on load: reload a running live stream when it changes
@@ -1190,7 +1220,10 @@ function applyTrackPrefs() {
 function buildTrackItems() {
   var items = [];
   items.push({ head: T('Minőség') });
-  QUALITIES.forEach(function (o) { items.push({ kind: 'quality', v: o.id, label: T(o.n), on: getQuality() === o.id }); });
+  var hs = loadedHeights() || (cur >= 0 && chHeights[channels[cur].drmId]) || [], want = hs.length ? wantedHeight(hs) : 'auto';
+  ['auto'].concat(hs.slice(0, QUALITY_COUNT)).forEach(function (h) {
+    items.push({ kind: 'quality', v: h, label: h === 'auto' ? T('Automatikus') : h + 'p', on: want === h });
+  });
   if (hasTextChoice()) {
     var anyOn = subOn();
     items.push({ head: T('Felirat') });
@@ -1239,7 +1272,7 @@ function closeTracks() { if (!trkOpen) return; trkOpen = false; renderTracks(); 
 function selectTrackItem() {
   var it = trkItems[trkIdx];
   if (!it || it.head) return;
-  if (it.kind === 'quality') setQuality(it.v);
+  if (it.kind === 'quality') pickHeight(it.v);
   else {
     var pr = loadTrackPrefs();
     if (it.kind === 'audio') { player.selectAudioTrack(it.t); pr.audio = { lang: it.t.language, roles: it.t.roles || [] }; }
@@ -1899,7 +1932,8 @@ function qualityNote() {
   var q = getQuality();
   if (q === 'auto') return T('A képminőség az internet sebességéhez igazodik.');
   if (q === 'best') return T('Mindig a csatorna legnagyobb felbontása.');
-  return T('Legfeljebb {0}p, lassú internethez: több tartalék, kb. fél perccel az élő adás mögött.', QUALITY_MAX[q]);
+  return T(q === 'good' ? 'Közepes felbontás, lassabb internethez: több tartalék, kb. fél perccel az élő adás mögött.'
+    : 'Kis felbontás, lassú internethez: több tartalék, kb. fél perccel az élő adás mögött.');
 }
 function qualityIdx() { var q = getQuality(); for (var i = 0; i < QUALITIES.length; i++) if (QUALITIES[i].id === q) return i; return 0; }
 try { var _sb = parseInt(localStorage.getItem('subBg'), 10); if (_sb >= 0 && _sb < SUB_BGS.length) subBgIdx = _sb; } catch (e) {}
