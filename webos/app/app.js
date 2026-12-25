@@ -103,10 +103,20 @@ function progress(p) {
   if (!p) return 0;
   return Math.max(0, Math.min(100, ((nowSec() - p.start) / (p.end - p.start)) * 100));
 }
-function setLogo(img, url) {
+// OneTV has no square logo for some channels (HTTP 500), only a 16:9 one
+var logoWide = {};   // square url -> true: use the wide one
+function wideLogo(url) {
+  return url.replace(/aspect=1x1&height=(\d+)/, function (m, h) { return 'aspect=16x9&height=' + Math.round(h * 9 / 16); });
+}
+function setLogo(img, square) {
+  var url = square && logoWide[square] ? wideLogo(square) : square;
   if (url && img.getAttribute('src') === url) return; // do not reload (it would flicker)
   img.style.visibility = url ? 'visible' : 'hidden';
-  img.onerror = function () { img.style.visibility = 'hidden'; };
+  img.onerror = function () {
+    if (!logoWide[square] && wideLogo(square) !== square) { logoWide[square] = true; setLogo(img, square); return; }
+    if (url !== square) delete logoWide[square];   // neither loaded (e.g. no network): start with the square one next time
+    img.style.visibility = 'hidden';
+  };
   if (url) img.src = url; else img.removeAttribute('src');
 }
 
