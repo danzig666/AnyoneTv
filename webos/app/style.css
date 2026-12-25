@@ -659,18 +659,13 @@ body.browse .l-head { padding-right: 0; }
 .s-label { margin: .95vw 0 .45vw; }
 .s-col > .s-label:first-child { margin-top: .6vw; }
 
-/* Profile menu: profiles as round icons at the top */
-#p-avs { display: flex; justify-content: center; gap: .9vw; margin: 3.2vw 0 1.4vw; flex-wrap: wrap; }
-.p-av { display: flex; flex-direction: column; align-items: center; gap: .45vw; width: 5.8vw; cursor: pointer; outline: none; }
-.p-av .av { width: 4.4vw; height: 4.4vw; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 1.8vw; font-weight: 700; color: #fff; opacity: .75; }
-.p-av .nm { font-size: .8em; color: #9aa6bd; text-align: center; max-width: 5.8vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.p-av .tag2 { font-size: .6em; color: #00a4b2; min-height: 1.2em; margin-top: -.2vw; }
-.p-av.on .av { opacity: 1; box-shadow: 0 0 0 .22vw #00a4b2; }
-.p-av.on .nm { color: #fff; font-weight: 700; }
-.p-av.focused .av { opacity: 1; box-shadow: 0 0 0 .25vw #fff, 0 0 0 .5vw #00a4b2; }
-.p-av.focused .nm { color: #fff; }
-/* Settings: account row (sign out) */
-.s-accrow { align-items: center; }
-#s-user { color: #7d8799; font-size: .8em; margin-left: .4vw; }
-#p-avs .p-av, #p-avs .p-av.focused, #p-avs .p-av:focus { border: none; background: none; outline: none; box-shadow: none; }
+
+/* Header: gear (Settings) and Exit next to the profile button */
+#topbar .hbtn { pointer-events: auto; width: 3.4vw; height: 3.4vw; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.07); color: #c9d1e2; margin-left: .7vw; flex: none; cursor: pointer; }
+#topbar .hbtn svg { width: 50%; height: 50%; }
+#topbar .hbtn.focus { background: #00a4b2; color: #fff; box-shadow: 0 0 0 .22vw #fff; }
+#topbar .hbtn-exit.focus { background: #d9363e; }
+/* Profile picker: Sign out under the profiles */
+#pp-logout { margin-top: 1vw; padding: .7vw 2.6vw; font-size: 1em; border-radius: .7vw; background: #2a3142; color: #e6eaf2; border: none; font-weight: 600; font-family: inherit; }
+#pp-logout.focus { background: #00a4b2; color: #fff; box-shadow: 0 0 0 .22vw #fff; }

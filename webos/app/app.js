@@ -29,7 +29,7 @@ var epg = {};
 var cur = -1;          // index of the playing channel (in channels)
 var sel = 0;           // selected row in the current list view (-1 = header)
 var tab = 'all';       // 'fav' | 'all'
-var headIdx = 0;       // header focus: 0 All, 1 Favourites, 2 Categories, 3 Settings, 5 TV guide, 4 Profile
+var headIdx = 0;       // header focus: 0 All, 1 Favourites, 2 Categories, 3 Settings, 5 TV guide, 4 Profile, 6 gear (Settings), 7 Exit
 var heartFocus = false;
 var mode = 'loading';  // loading | login | profiles | profile | browse | player | guide
 var user = null;
@@ -1385,6 +1385,8 @@ function renderHead() {
   // Settings is in the Profile menu
   renderDropdown();
   $('l-profile').className = 'tab profile-tab' + (sel === -1 && headIdx === 4 ? ' focus' : '');
+  $('l-gear').className = 'hbtn' + (sel === -1 && headIdx === 6 ? ' focus' : '');
+  $('l-exit').className = 'hbtn hbtn-exit' + (sel === -1 && headIdx === 7 ? ' focus' : '');
   var ap = activeProfile();
   $('tb-av').textContent = (ap.name || '?').charAt(0).toUpperCase();
   $('tb-av').style.background = ap.color;
@@ -1661,7 +1663,7 @@ function browseKey(k, isBack) {
   }
   if (sel === -1) {
     if (k === KEY.LEFT || k === KEY.RIGHT) {
-      var heads = kidsMode() ? [5, 4] : [0, 1, 5, 4];   // left to right; the kids profile has no tabs
+      var heads = kidsMode() ? [5, 4, 6, 7] : [0, 1, 5, 4, 6, 7];   // left to right; the kids profile has no tabs
       headIdx = heads[Math.max(0, Math.min(heads.length - 1, heads.indexOf(headIdx) + (k === KEY.LEFT ? -1 : 1)))];
       renderHead();
     }
@@ -1672,9 +1674,11 @@ function browseKey(k, isBack) {
       else if (headIdx === 2) setTab('cat');
       else if (headIdx === 3) openSettings();
       else if (headIdx === 5) openGuide();
+      else if (headIdx === 6) openSettings();
+      else if (headIdx === 7) exitApp(true);
       else openProfile();
-    } else if (isBack && headIdx !== 4) { headIdx = 4; renderHead(); }   // Back: list -> category -> logo (Profile) -> exit question
-    else if (isBack) exitApp();
+    } else if (isBack && headIdx !== 7) { headIdx = 7; renderHead(); }   // Back: list -> category -> Exit button
+    else if (isBack) exitApp(true);
     else return false;
     return true;
   }
@@ -1875,7 +1879,7 @@ function visibleFocusables(rootId) { return focusables(rootId).filter(function (
 function hideAllScreens() {
   closeSide(); closeTracks();
   pin = null; ddOpen = false;
-  ['list', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner', 'guide', 'g-more'].forEach(function (id) { show(id, false); });
+  ['list', 'detail', 'ov', 'login', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner', 'guide', 'g-more'].forEach(function (id) { show(id, false); });
 }
 
 function showLogin(msg) {
@@ -1922,52 +1926,20 @@ function submitLogin() {
 }
 $('lg-btn').onclick = submitLogin;
 
-// ---------- profile panel ----------
+// ---------- profile button: the big "Who's watching?" screen ----------
+var ppFromMenu = false;
 function openProfile() {
-  profileReturn = mode === 'player' ? 'player' : 'browse';
-  mode = 'profile';
-  $('p-user').textContent = user || '';
-  renderProfileMenu();
-  show('profile', true);
-  setFocus('profile', 1 + pmActive());   // on the active profile (0 is the Back arrow at the top)
+  if (mode === 'player') backToList();
+  ppFromMenu = mode === 'browse' || mode === 'guide';
+  showProfiles();
 }
-/** Profile menu: the profiles as round icons at the top; OK on another one switches to it. */
-function pmActive() {
-  for (var i = 0; i < profileList.length; i++) {
-    var p = profileList[i];
-    if (kidsLocal() ? p.local : (p.id === profileId && !p.local)) return i;
-  }
-  return 0;
-}
-function renderProfileMenu() {
-  var box = $('p-avs');
-  box.innerHTML = '';
-  var act = pmActive();
-  profileList.forEach(function (p, i) {
-    var el = document.createElement('div');
-    el.className = 'focusable p-av' + (i === act ? ' on' : '');
-    el.tabIndex = -1;
-    el.innerHTML = '<div class="av"></div><div class="nm"></div><div class="tag2"></div>';
-    el.querySelector('.av').textContent = (profLabel(p) || '?').charAt(0).toUpperCase();
-    el.querySelector('.av').style.background = PP_COLORS[i % PP_COLORS.length];
-    el.querySelector('.nm').textContent = profLabel(p);
-    el.querySelector('.tag2').textContent = i === act ? T('aktív') : '';
-    el.onclick = function () { pmPick(i); };
-    box.appendChild(el);
-  });
-}
-function pmPick(i) {
-  if (i === pmActive()) { closeProfile(); return; }
-  ppIdx = i;
-  chooseProfile();
-}
-/** Arrow keys in the profile menu: ◀ ▶ along the profile icons, ▲ ▼ between the rows. */
-function profileMenuKey(k) {
-  var n = profileList.length, i = focusIdx;     // 0 = Back arrow, 1..n = profiles, n+1 = Settings, n+2 = Exit
-  var onAv = i >= 1 && i <= n;
-  if (k === KEY.LEFT || k === KEY.RIGHT) { if (onAv) setFocus('profile', Math.max(1, Math.min(n, i + (k === KEY.LEFT ? -1 : 1)))); return; }
-  if (k === KEY.UP) setFocus('profile', onAv ? 0 : i === n + 1 ? 1 + pmActive() : i - 1);
-  else if (k === KEY.DOWN) setFocus('profile', i === 0 ? 1 + pmActive() : onAv ? n + 1 : i + 1);
+/** Back from the profile picker opened with the profile button: to the channel list, nothing reloaded. */
+function closeProfiles() {
+  show('profiles', false);
+  ppFromMenu = false;
+  openBrowse();
+  sel = -1; headIdx = 4;
+  renderList();
 }
 // ---------- settings: language, subtitle size and background ----------
 var SUB_SIZES = [{ n: 'Kicsi', v: 1.8 }, { n: 'Közepes', v: 2.4 }, { n: 'Nagy', v: 3.1 }, { n: 'Nagyon nagy', v: 3.9 }];
@@ -2005,14 +1977,7 @@ function pinResetPress() {
   renderSettings();
   toast(T('A gyerekprofil PIN-kódja törölve. Következő megnyitáskor újat kell megadni.'), true, 4000);
 }
-function settingsMaxRow() { return 6; }   // 5 (kids PIN reset) is skipped in a kids profile
-var logoutAsk = false;
-function logoutPress() {
-  if (!logoutAsk) { logoutAsk = true; renderSettings(); return; }
-  logoutAsk = false;
-  show('settings', false);
-  logout();
-}
+function settingsMaxRow() { return kidsMode() ? 4 : 5; }
 function fullAtStart() { try { return localStorage.getItem('fullAtStart') === '1'; } catch (e) { return false; } }
 function toggleFullAtStart() {
   try { localStorage.setItem('fullAtStart', fullAtStart() ? '0' : '1'); } catch (e) {}
@@ -2029,9 +1994,6 @@ function renderSettings() {
   $('s-pinrow').style.display = kidsMode() ? 'none' : '';
   var pinLabel = !kidsPin() ? 'Nincs beállítva' : pinResetAsk ? 'Biztosan? OK: igen' : 'Visszaállítás';
   renderOpts('s-pin', [{ n: pinLabel }], 0, 5, function () { pinResetPress(); });
-  renderOpts('s-acc', [{ n: logoutAsk ? 'Biztosan? OK: igen' : 'Kijelentkezés' }], -1, 6, function () { logoutPress(); });
-  $('s-acc').firstChild.className = 's-opt' + (setRow === 6 ? ' focus' : '');
-  $('s-user').textContent = user || '';
   $('s-full').className = 's-opt' + (fullAtStart() ? ' on' : '') + (setRow === 4 ? ' focus' : '');
   $('s-full').textContent = T(fullAtStart() ? 'Be' : 'Ki');
   $('s-back').className = 's-back' + (setRow === -1 ? ' focus' : '');
@@ -2056,9 +2018,8 @@ function setSubSize(i) {
 }
 var settingsFromProfile = false;
 function openSettings() {
-  pinResetAsk = false; logoutAsk = false;
-  settingsFromProfile = mode === 'profile';
-  if (settingsFromProfile) show('profile', false);
+  pinResetAsk = false;
+  settingsFromProfile = false;
   mode = 'settings';
   setRow = 1;
   show('settings', true);
@@ -2066,8 +2027,8 @@ function openSettings() {
 }
 function closeSettings() {
   show('settings', false);
-  if (settingsFromProfile) { openProfile(); return; }
   mode = 'browse';
+  sel = -1; headIdx = 6;          // back on the gear
   renderList();
 }
 $('l-settings').onclick = openSettings;
@@ -2096,17 +2057,11 @@ function renderLoginLang() {
 function onLangChange() {
   renderLoginLang();
   if (mode === 'settings') renderSettings();
-  if (mode === 'profile') { var fi = focusIdx; renderProfileMenu(); setFocus('profile', fi); }
+  if (mode === 'profiles') showProfiles(true);
   if (channels && channels.length) { try { renderList(); renderGuide(); } catch (e) {} }
   if ($('ov').className.indexOf('hidden') < 0) { try { renderOverlay(); } catch (e) {} }
 }
-$('p-settings').onclick = openSettings;
 
-function closeProfile() {
-  show('profile', false);
-  mode = 'browse';
-  renderList();
-}
 function logout() {
   kidsGate(true, doLogout);            // out of a kids profile: PIN
 }
@@ -2123,13 +2078,21 @@ function doLogout() {
     showLogin(T('Kijelentkeztél.'));
   });
 }
-$('p-close').onclick = closeProfile;
-$('p-exit').onclick = function () { closeProfile(); exitApp(); };
 $('l-profile').onclick = openProfile;
+$('l-gear').onclick = function () { if (mode === 'browse') openSettings(); };
+$('l-exit').onclick = function () { exitApp(true); };
+$('pp-logout').onclick = function () { ppIdx = -1; renderProfiles(); logout(); };
 
-function exitApp() {
+/** direct: the Exit button closes the app at once; otherwise webOS asks (Back key) */
+function exitApp(direct) {
   stopStream();
-  if (IS_TV && window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack();
+  if (!IS_TV) return;
+  if (direct) {
+    try { window.close(); } catch (e) {}
+    setTimeout(function () { if (window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack(); }, 1500);   // if close() did nothing
+    return;
+  }
+  if (window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack();
 }
 
 // ---------- profile picker ----------
@@ -2153,7 +2116,8 @@ function activeProfile() {
   }
   return { name: profileName || T('Profil'), color: PP_COLORS[0] };
 }
-function showProfiles() {
+function showProfiles(keep) {
+  var keepIdx = ppIdx;
   stopStream();
   mode = 'profiles';
   document.body.className = '';
@@ -2175,35 +2139,44 @@ function showProfiles() {
     el.onclick = function () { ppIdx = i; chooseProfile(); };
     box.appendChild(el);
   });
+  if (keep) ppIdx = keepIdx;
+  $('pp-logout').style.display = profileId || kidsLocal() || user ? '' : 'none';
   show('profiles', true);
   renderProfiles();
 }
 function renderProfiles() {
   var els = $('pp-items').children;
   for (var i = 0; i < els.length; i++) els[i].className = 'pp' + (i === ppIdx ? ' focus' : '');
+  $('pp-logout').className = 'secondary' + (ppIdx === -1 ? ' focus' : '');
+  document.querySelector('#profiles .pp-hint').textContent = ppFromMenu
+    ? T('◀ ▶ választás · OK kiválasztás · ▼ kijelentkezés · Vissza: mégse') : T('◀ ▶ választás · OK kiválasztás · ▼ kijelentkezés');
+}
+function ppActive() {
+  for (var i = 0; i < profileList.length; i++) if (kidsLocal() ? profileList[i].local : (profileList[i].id === profileId && !profileList[i].local)) return i;
+  return 0;
 }
 function chooseProfile() {
   var p = profileList[ppIdx];
   if (!p) return;
+  if (ppFromMenu && ppIdx === ppActive() && channels.length) { closeProfiles(); return; }
   if (p.child) {                                     // into a kids profile: a PIN must exist first
-    if (kidsMode() && (p.local ? kidsLocal() : p.id === profileId)) { show('profiles', false); show('profile', false); startApp(); return; }
+    if (kidsMode() && (p.local ? kidsLocal() : p.id === profileId)) { show('profiles', false); ppFromMenu = false; startApp(); return; }
     return kidsGate(false, function () { kidsGate(true, function () { switchProfile(p); }); });
   }
   kidsGate(true, function () { switchProfile(p); });   // out of a kids profile: PIN
 }
 function switchProfile(p) {
-  if (p.local) { setKidsLocal(true); show('profiles', false); show('profile', false); startApp(); return; }
+  if (p.local) { setKidsLocal(true); show('profiles', false); ppFromMenu = false; startApp(); return; }
   $('pp-err').textContent = T('Profil betöltése…');
   postJson('/api/profile', { id: p.id, name: p.name }).then(function (r) {
     setKidsLocal(false);
     profileId = r.profileId;
     profileName = r.profileName;
     show('profiles', false);
-    show('profile', false);
+    ppFromMenu = false;
     startApp();
   }).catch(function (e) {
     $('pp-err').textContent = T('Nem sikerült a profilváltás: ') + T(e.message);
-    if (mode === 'profile') toast($('pp-err').textContent, false, 5000);
   });
 }
 
@@ -2243,26 +2216,33 @@ document.addEventListener('keydown', function (e) {
     return;
   }
   if (mode === 'profiles') {
+    if (ppIdx === -1) {                                 // on Sign out
+      if (k === KEY.UP) { ppIdx = ppActive(); renderProfiles(); }
+      else if (k === KEY.OK) logout();
+      else if (isBack) { ppIdx = ppActive(); renderProfiles(); }
+      else if (k !== KEY.LEFT && k !== KEY.RIGHT && k !== KEY.DOWN) return;
+      e.preventDefault();
+      return;
+    }
     if (k === KEY.LEFT) { ppIdx = Math.max(0, ppIdx - 1); renderProfiles(); }
     else if (k === KEY.RIGHT) { ppIdx = Math.min(profileList.length - 1, ppIdx + 1); renderProfiles(); }
+    else if (k === KEY.DOWN) { ppIdx = -1; renderProfiles(); }
     else if (k === KEY.OK) chooseProfile();
-    else if (isBack) { if (profileId) { show('profiles', false); startApp(); } else exitApp(); }
+    else if (isBack && ppFromMenu && channels.length) closeProfiles();
+    else if (isBack) { if (profileId || kidsLocal()) { show('profiles', false); startApp(); } else exitApp(); }
     else return;
     e.preventDefault();
     return;
   }
   if (mode === 'settings') {
     if (k === KEY.UP || k === KEY.DOWN) {
-      pinResetAsk = false; logoutAsk = false;
-      var sd = k === KEY.UP ? -1 : 1, nr = setRow + sd;
-      if (nr === 5 && kidsMode()) nr += sd;
-      setRow = Math.max(-1, Math.min(settingsMaxRow(), nr));
+      pinResetAsk = false;
+      setRow = Math.max(-1, Math.min(settingsMaxRow(), setRow + (k === KEY.UP ? -1 : 1)));
       renderSettings();
     }
     else if ((setRow === -1 || setRow >= 4) && (k === KEY.LEFT || k === KEY.RIGHT)) { /* single button rows */ }
     else if (setRow === 4 && k === KEY.OK) toggleFullAtStart();
     else if (setRow === 5 && k === KEY.OK) pinResetPress();
-    else if (setRow === 6 && k === KEY.OK) logoutPress();
     else if (k === KEY.LEFT || k === KEY.RIGHT) {
       var d = k === KEY.LEFT ? -1 : 1;
       if (setRow === 0) { var li = langIdx() + d; if (li >= 0 && li < LANGS.length) setLang(LANGS[li].id); }
@@ -2274,17 +2254,9 @@ document.addEventListener('keydown', function (e) {
     e.preventDefault();
     return;
   }
-  if (mode === 'profile') {
-    if (k === KEY.UP || k === KEY.DOWN || k === KEY.LEFT || k === KEY.RIGHT) profileMenuKey(k);
-    else if (k === KEY.OK) visibleFocusables('profile')[focusIdx].click();
-    else if (isBack) closeProfile();
-    else return;
-    e.preventDefault();
-    return;
-  }
   if (mode !== 'browse' && mode !== 'player' && mode !== 'guide') return;
   if ((k >= 48 && k <= 57) || (k >= 96 && k <= 105)) { digit(String((k - 48) % 48 % 10)); e.preventDefault(); return; }
-  if (k === KEY.RED || k === KEY.P) { gFrom = false; if (mode === 'guide') { g.ret = 'browse'; closeGuide(); } if (mode === 'player') backToList(); openProfile(); e.preventDefault(); return; }
+  if (k === KEY.RED || k === KEY.P) { gFrom = false; if (mode === 'guide') { g.ret = 'browse'; closeGuide(); } openProfile(); e.preventDefault(); return; }
   if (k === KEY.GUIDE && e.repeat) { e.preventDefault(); return; }   // held down: open or close only once
   if (mode !== 'guide' && (k === KEY.GUIDE || k === KEY.GREEN || k === KEY.G)) { openGuide(); e.preventDefault(); return; }
   var handled = mode === 'browse' ? browseKey(k, isBack) : mode === 'guide' ? guideKey(k, isBack) : playerKey(k, isBack);
@@ -2398,7 +2370,7 @@ $('tab-all').onclick = function () { if (tab === 'all') { sel = -1; headIdx = 0;
 $('tab-cat').onclick = function () { setTab('cat'); };
 
 // ---------- Magic Remote: hover and wheel ----------
-[['tab-all', 0], ['tab-fav', 1], ['tab-guide', 5], ['l-profile', 4]].forEach(function (h) {
+[['tab-all', 0], ['tab-fav', 1], ['tab-guide', 5], ['l-profile', 4], ['l-gear', 6], ['l-exit', 7]].forEach(function (h) {
   $(h[0]).addEventListener('mouseenter', function () {
     if (!pointerMoved() || mode !== 'browse' || (sel === -1 && headIdx === h[1])) return;
     if (ddOpen && h[1] !== 0) closeDropdown();

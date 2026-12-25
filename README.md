@@ -98,7 +98,7 @@ Rooted TVs (Homebrew Channel) have no such limit.
 | ▶❚❚ | – | Pause / play |
 | ⏪ / ⏩ | – | Seek back / forward |
 | CH+ / CH− | – | Next / previous channel |
-| Back | Up to the tabs, then the profile button, then exit | Back to the list |
+| Back | Up to the tabs, then the Exit button (OK there closes the app) | Back to the list |
 | Yellow | All channels / favourites | |
 
 In the controls, press ▲ to reach the timeline, then ◀ / ▶ to seek (on channels with catch-up); ⏪ / ⏩ do the same
@@ -119,10 +119,13 @@ The **TV guide** opens from the tab row, or with the Guide or green key of the r
 
 ![TV guide](docs/images/guide.png)
 
-The profile button (picture and name of the active profile) at the right end of the tab row opens the **Profile** menu.
-Its top row shows your profiles: choose one with ◀ / ▶ and press OK to switch. Below are **Settings** (language,
-quality for all channels: Automatic / Best / Good / Low, subtitle size and background, full screen at start,
-Kids profile PIN, sign out under *Account*) and **Exit**.
+At the right end of the tab row:
+
+- the **profile button** (picture and name of the active profile) opens the "Who's watching?" screen: choose a profile
+  with ◀ / ▶ and press OK to switch; ▼ reaches **Sign out**, Back returns to the list
+- the **gear** opens the **Settings** (language, quality for all channels: Automatic / Best / Good / Low, subtitle size
+  and background, full screen at start, Kids profile PIN)
+- the **Exit** button (red when selected) closes the app
 
 ## Kids profile
 

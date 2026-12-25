@@ -37,7 +37,7 @@
 </div>
 
 <!-- Channel list (main screen) -->
-<div id="topbar"><span id="l-settings" class="tab settings-tab hidden"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Beállítások</span><span id="l-profile" class="tab profile-tab"><img id="tb-logo" src="logo-circle.png" alt=""><span id="tb-av"></span><span id="tb-name"></span></span></div>
+<div id="topbar"><span id="l-settings" class="tab settings-tab hidden"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Beállítások</span><span id="l-profile" class="tab profile-tab"><img id="tb-logo" src="logo-circle.png" alt=""><span id="tb-av"></span><span id="tb-name"></span></span><span id="l-gear" class="hbtn" title="Beállítások"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span><span id="l-exit" class="hbtn hbtn-exit" title="Kilépés"><svg viewBox="0 0 24 24"><path d="M12 3v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></span></div>
 <div id="list" class="hidden">
   <div class="l-head"><span id="tab-all" class="tab"><span id="tab-all-name">Összes csatorna</span><svg class="caret" viewBox="0 0 10 6"><path d="M0 0h10L5 6z"/></svg><div id="cat-dd" class="hidden"></div></span><span id="tab-fav" class="tab">♥ Kedvencek</span><span id="tab-cat" class="tab hidden">Kategóriák</span><span id="tab-guide" class="tab">Műsorújság</span></div>
   <div id="cat-chips" class="hidden"></div>
@@ -98,15 +98,6 @@
     <div id="pin-hint" class="p-label"></div>
   </div>
 </div>
-<div id="profile" class="hidden">
-  <div class="card p-card">
-    <div id="p-close" class="focusable s-back" tabindex="-1" title="Vissza"><svg viewBox="0 0 24 24"><path d="M14.2 6.2 8.4 12l5.8 5.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <div id="p-avs"></div>
-    <button id="p-settings" class="focusable secondary">Beállítások</button>
-    <button id="p-exit" class="focusable secondary">Kilépés</button>
-    <div class="p-foot"><span>Bejelentkezve mint</span> <span id="p-user"></span></div>
-  </div>
-</div>
 
 <div id="settings" class="hidden">
   <div class="card s-card">
@@ -126,8 +117,6 @@
         <div class="s-label">Induláskor teljes képernyő</div>
         <div class="s-opts"><span id="s-full" class="s-opt"></span></div>
         <div id="s-pinrow"><div class="s-label">Gyerekprofil PIN-kód</div><div id="s-pin" class="s-opts"></div></div>
-        <div class="s-label">Fiók</div>
-        <div class="s-opts s-accrow"><span id="s-acc"></span><span id="s-user"></span></div>
       </div>
       <div class="s-col s-col-prev">
         <div class="s-preview"><div class="s-scene"></div><div class="s-cap"><span id="s-sample">Ez egy példa felirat, így fog kinézni<br>a tévén nézés közben.</span></div></div>
@@ -141,6 +130,7 @@
 <div id="profiles" class="hidden">
   <div class="pp-title">Ki nézi?</div>
   <div id="pp-items"></div>
+  <button id="pp-logout" class="secondary">Kijelentkezés</button>
   <div id="pp-err"></div>
   <div class="pp-hint">◀ ▶ választás · OK kiválasztás</div>
 </div>

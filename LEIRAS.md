@@ -98,7 +98,7 @@ Rootolt tévén (Homebrew Channel) nincs ilyen korlát.
 | ▶❚❚ | – | Szünet / lejátszás |
 | ⏪ / ⏩ | – | Tekerés vissza / előre |
 | CH+ / CH− | – | Következő / előző csatorna |
-| Vissza | Fel a fülekre, majd a profil gombra, majd kilépés | Vissza a listára |
+| Vissza | Fel a fülekre, majd a Kilépés gombra (ott OK-ra bezárul az app) | Vissza a listára |
 | Sárga | Összes csatorna / kedvencek | |
 
 A vezérlőkben ▲ gombbal érsz az idősávra, ott ◀ / ▶ gombbal tekerhetsz (visszanézhető csatornákon); a ⏪ / ⏩
@@ -119,10 +119,13 @@ A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) 
 
 ![Műsorújság](docs/images/guide.png)
 
-A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt.
-A tetején a profiljaid vannak: a ◀ / ▶ gombbal válassz, OK-ra átvált. Alatta a **Beállítások** (nyelv, minőség minden
-csatornára: Automatikus / Legjobb / Jó / Gyenge, feliratméret és -háttér, induláskor teljes képernyő, gyerekprofil PIN-kód,
-kijelentkezés a *Fiók* sorban) és a **Kilépés**.
+A fülek sorának jobb végén:
+
+- a **profil gomb** (az aktív profil képe és neve) a „Ki nézi?” képernyőt nyitja: ◀ / ▶ választ, OK-ra átvált;
+  ▼-ra érhető el a **Kijelentkezés**, a Vissza visszavisz a listára
+- a **fogaskerék** a **Beállításokat** nyitja (nyelv, minőség minden csatornára: Automatikus / Legjobb / Jó / Gyenge,
+  feliratméret és -háttér, induláskor teljes képernyő, gyerekprofil PIN-kód)
+- a **Kilépés** gomb (kijelölve piros) bezárja az appot
 
 ## Gyerekprofil
 
