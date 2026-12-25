@@ -16,6 +16,7 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 - Műsorújság 7 napra vissza és 10 napra előre: a futó műsort élőben, a visszanézhetőt az elejétől indítja
 - Induláskor teljes képernyőn folytatja az utoljára nézett csatornát, ha már be vagy jelentkezve
 - Visszanézés és tekerés, ahol a OneTV engedi (kb. 7 napra visszamenőleg), az idősávon vagy a ⏪ / ⏩ gombokkal
+- Ha a OneTV a sok csatornaváltás miatt átmenetileg nem indít új adást, az app kiírja az okát, visszaszámol, majd magától újrapróbálja
 - Kedvencek, kategóriaszűrő, profilválasztás („Ki nézi?”) és PIN-kóddal védett gyerekprofil
 - Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); kis előnézet a listában
 - Magyar felirat be/ki, állítható feliratméret és -háttér

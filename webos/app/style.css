@@ -630,3 +630,15 @@ body.gpip .g-info { margin-right: 28vw; }
 .ex-row { display: flex; justify-content: center; margin: 1.8vw 0 1.2vw; }
 .ex-btn { min-width: 11vw; margin: 0 .6vw; padding: .9vw 1.4vw; border-radius: 2vw; font-size: 1.35vw; background: #1c212c; color: #cfd6e2; cursor: pointer; }
 .ex-btn.focus { background: #00a4b2; color: #fff; box-shadow: 0 0 0 .2vw #fff; }
+
+/* why a channel does not start: on the place of the picture */
+#notice { position: fixed; z-index: 4; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+#notice.hidden { display: none; }
+.nt-box { max-width: 52vw; padding: 2vw 2.6vw; border-radius: 1vw; background: rgba(13,16,22,.92); color: #cfd6e2; font-size: 1.35vw; line-height: 1.4; }
+#nt-title { font-size: 1.9vw; font-weight: 600; color: #fff; margin-bottom: .6vw; }
+#nt-time { font-size: 1.7vw; font-weight: 600; color: #00c2d2; margin-top: 1vw; }
+#nt-time:empty, #nt-code:empty { display: none; }
+#nt-code { font-size: 1vw; color: #8a93a3; margin-top: 1vw; }
+#notice.small .nt-box { max-width: none; padding: .8vw 1.2vw; background: none; font-size: .95vw; }
+#notice.small #nt-title { font-size: 1.2vw; margin-bottom: .3vw; }
+#notice.small #nt-time { font-size: 1.2vw; margin-top: .5vw; }
