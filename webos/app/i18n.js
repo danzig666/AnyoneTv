@@ -132,6 +132,7 @@ var EN = {
   'Lejátszási hiba ': 'Playback error ',
   '\nA böngészőben nincs Widevine.': '\nWidevine is not available in this browser.',
   'Hiba: ': 'Error: ',
+  'A videólejátszó nem válaszol': 'The video player is not responding',
   'A háttérszolgáltatás nem válaszol': 'The background service is not responding',
   'A Shaka Player nem támogatott ezen az eszközön': 'Shaka Player is not supported on this device',
   'Nincs elérhető csatorna az előfizetésedben': 'No channels are available in your subscription'
