@@ -97,6 +97,7 @@ var EN = {
   'Profil: ': 'Profile: ',
   'Profilváltás': 'Switch profile',
   'Kijelentkezés': 'Sign out',
+  'Kilépés': 'Exit',
   'Ki nézi?': 'Who’s watching?',
   '◀ ▶ választás · OK kiválasztás': '◀ ▶ select · OK choose',
   'Gyerek': 'Kids',
