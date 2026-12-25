@@ -19,6 +19,10 @@ var EN = {
   'Egyéb': 'Other',
   // TV guide
   'Műsorújság': 'TV guide',
+  'Kilépsz az appból?': 'Exit the app?',
+  'Kilépés': 'Exit',
+  'Maradok': 'Stay',
+  'Vissza: maradok': 'Back: stay',
   'Most': 'Now',
   'Ma': 'Today',
   'Tegnap': 'Yesterday',
