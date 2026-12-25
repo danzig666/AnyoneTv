@@ -1931,7 +1931,7 @@ function openProfile() {
   $('p-switch').style.display = profileList.length > 1 ? '' : 'none';
   $('p-prof').textContent = kidsLocal() ? T('Profil: ') + T('Gyerek') : $('p-prof').textContent;
   show('profile', true);
-  setFocus('profile', visibleFocusables('profile').indexOf($('p-close')));   // not on Exit
+  setFocus('profile', 1);   // first menu button (0 is the Back arrow at the top)
 }
 // ---------- settings: language, subtitle size and background ----------
 var SUB_SIZES = [{ n: 'Kicsi', v: 1.8 }, { n: 'Közepes', v: 2.4 }, { n: 'Nagy', v: 3.1 }, { n: 'Nagyon nagy', v: 3.9 }];

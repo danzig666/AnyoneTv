@@ -646,3 +646,8 @@ body.browse .l-head { padding-right: 0; }
 .s-card { padding-top: 1.8vw; padding-bottom: 1.6vw; gap: .3vw; }
 .s-label { margin: .85vw 0 .45vw; }
 #settings .s-legal { margin-top: .8vw; }
+
+/* Profile menu: round Back arrow at the top right, like in Settings */
+.p-card { position: relative; }
+.p-card .s-back { top: 1.6vw; right: 1.6vw; outline: none; }
+.p-card .s-back.focused { border-color: #fff; background: #00a4b2; box-shadow: 0 0 0 .2vw rgba(0,164,178,.5); }
