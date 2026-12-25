@@ -39,7 +39,7 @@
 <!-- Channel list (main screen) -->
 <div id="topbar"><span id="l-settings" class="tab settings-tab hidden"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Beállítások</span><span id="l-profile" class="tab profile-tab"><img id="tb-logo" src="logo-circle.png" alt=""><span id="tb-av"></span><span id="tb-name"></span></span></div>
 <div id="list" class="hidden">
-  <div class="l-head"><span id="tab-all" class="tab"><span id="tab-all-name">Összes csatorna</span><svg class="caret" viewBox="0 0 10 6"><path d="M0 0h10L5 6z"/></svg><div id="cat-dd" class="hidden"></div></span><span id="tab-fav" class="tab">♥ Kedvencek</span><span id="tab-cat" class="tab hidden">Kategóriák</span></div>
+  <div class="l-head"><span id="tab-all" class="tab"><span id="tab-all-name">Összes csatorna</span><svg class="caret" viewBox="0 0 10 6"><path d="M0 0h10L5 6z"/></svg><div id="cat-dd" class="hidden"></div></span><span id="tab-fav" class="tab">♥ Kedvencek</span><span id="tab-cat" class="tab hidden">Kategóriák</span><span id="tab-guide" class="tab">Műsorújság</span></div>
   <div id="cat-chips" class="hidden"></div>
   <div id="l-items"></div>
 </div>
@@ -58,6 +58,22 @@
   </div>
   <div class="d-hint">OK: nézés · ◀ balra: kedvenc · ▶ jobbra: részletek</div>
 </div>
+
+<!-- TV guide -->
+<div id="guide" class="hidden">
+  <div class="g-info">
+    <div class="g-head"><img id="g-logo" alt=""><span id="g-name"></span></div>
+    <div id="g-title"></div>
+    <div id="g-meta"></div>
+    <div id="g-desc"></div>
+    <div id="g-hint"></div>
+  </div>
+  <div id="g-pip"></div>
+  <div class="g-strip"><div id="g-fixed"></div><div id="g-days"></div><div id="g-close" title="Vissza"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></div></div>
+  <div class="g-timerow"><div class="g-corner"><span id="g-clock"></span><i id="g-prev"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></i></div><div id="g-times"></div><i id="g-next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></i></div>
+  <div class="g-body"><div id="g-rows"></div><div class="g-over"><div id="g-now"></div></div></div>
+</div>
+<div id="g-more" class="hidden"><div class="card"><div id="gm-ch"></div><div id="gm-title"></div><div id="gm-meta"></div><div id="gm-desc"></div><div class="gm-hint">OK / Vissza: bezárás</div></div></div>
 
 <div id="login" class="hidden">
   <img class="brand-round" src="logo-round.png" alt="Anyone TV">
@@ -138,5 +154,6 @@
 <script src="lib/shaka-player.dash.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+<script src="guide.js"></script>
 </body>
 </html>

@@ -18,7 +18,7 @@ var PREVIEW_DELAY = 2000;
 var KEY = {
   LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, BACKSPACE: 8, ESC: 27,
   CH_UP: 33, CH_DOWN: 34, PLAY: 415, PAUSE: 19, PLAY_PAUSE: 10252, STOP: 413, FF: 417, RW: 412,
-  INFO: 457, SPACE: 32, I: 73, RED: 403, P: 80,
+  INFO: 457, SPACE: 32, I: 73, RED: 403, P: 80, GREEN: 404, YELLOW: 405, GUIDE: 458, G: 71,
 };
 
 var $ = function (id) { return document.getElementById(id); };
@@ -29,9 +29,9 @@ var epg = {};
 var cur = -1;          // index of the playing channel (in channels)
 var sel = 0;           // selected row in the current list view (-1 = header)
 var tab = 'all';       // 'fav' | 'all'
-var headIdx = 0;       // header focus: 0 All, 1 Favourites, 2 Categories, 3 Settings, 4 Profile
+var headIdx = 0;       // header focus: 0 All, 1 Favourites, 2 Categories, 3 Settings, 5 TV guide, 4 Profile
 var heartFocus = false;
-var mode = 'loading';  // loading | login | profiles | profile | browse | player
+var mode = 'loading';  // loading | login | profiles | profile | browse | player | guide
 var user = null;
 var profileId = null;
 var profileName = null;
@@ -601,6 +601,7 @@ function openPlayer(i) {
 
 /** Back to the list: the stream keeps playing small on the right (no new session). */
 function backToList() {
+  if (gFrom) { openGuide(true); return; }   // opened from the TV guide: back to the same place there
   closeSide(); show('zapbar', false);
   hideOverlay();
   openBrowse(tab);
@@ -608,6 +609,7 @@ function backToList() {
 
 /** In the list view the video is shown in a small window if a stream is running. */
 function updatePip() {
+  if (mode === 'guide') { guidePip(); renderGuide(); return; }
   if (mode !== 'browse') return;
   document.body.className = 'browse' + (streamOn ? ' pip' : '') + (videoFocus ? ' vfocus' : '') + (tab === 'cat' ? ' cattab' : '');
   placePip();
@@ -1229,6 +1231,7 @@ function renderHead() {
   $('tab-fav').className = 'tab' + (tab === 'fav' ? ' active' : '') + (sel === -1 && headIdx === 1 ? ' focus' : '');
   $('tab-all').className = 'tab' + (tab === 'all' ? ' active' : '') + (sel === -1 && headIdx === 0 ? ' focus' : '');
   $('tab-cat').className = 'tab hidden'; // the Categories tab is hidden (code kept in case it is needed later)
+  $('tab-guide').className = 'tab' + (sel === -1 && headIdx === 5 ? ' focus' : '');
   // Settings is in the Profile menu
   renderDropdown();
   $('l-profile').className = 'tab profile-tab' + (sel === -1 && headIdx === 4 ? ' focus' : '');
@@ -1502,15 +1505,18 @@ function browseKey(k, isBack) {
     return true;
   }
   if (sel === -1) {
-    if (kidsMode() && (k === KEY.LEFT || k === KEY.RIGHT)) { /* kids: only the logo in the header */ }
-    else if (k === KEY.LEFT) { headIdx = Math.max(0, headIdx - 1); if (headIdx === 2 || headIdx === 3) headIdx = 1; renderHead(); }
-    else if (k === KEY.RIGHT) { headIdx = Math.min(4, headIdx + 1); if (headIdx === 2 || headIdx === 3) headIdx = 4; renderHead(); }
+    if (k === KEY.LEFT || k === KEY.RIGHT) {
+      var heads = kidsMode() ? [5, 4] : [0, 1, 5, 4];   // left to right; the kids profile has no tabs
+      headIdx = heads[Math.max(0, Math.min(heads.length - 1, heads.indexOf(headIdx) + (k === KEY.LEFT ? -1 : 1)))];
+      renderHead();
+    }
     else if (k === KEY.DOWN) moveSel(1);
     else if (k === KEY.OK) {
       if (headIdx === 0) { if (tab === 'all') openDropdown(); else setTab('all'); }
       else if (headIdx === 1) setTab('fav');
       else if (headIdx === 2) setTab('cat');
       else if (headIdx === 3) openSettings();
+      else if (headIdx === 5) openGuide();
       else openProfile();
     } else if (isBack && headIdx !== 4) { headIdx = 4; renderHead(); }   // Back: list -> category -> logo (Profile) -> exit question
     else if (isBack) exitApp();
@@ -1581,7 +1587,7 @@ setInterval(function () {
   var p = cu ? cu.prog : nowNext(channels[cur]).now;
   if (progAllowed(p)) return;
   stopStream(); cu = null;
-  if (mode === 'player') backToList(); else if (mode === 'browse') renderList();
+  if (mode === 'player') backToList(); else if (mode === 'browse') renderList(); else if (mode === 'guide') renderGuide();
   toast(T('Ez a műsor nem gyerekeknek való.'), true, 4000);
 }, 10000);
 
@@ -1684,12 +1690,13 @@ function digit(d) {
     var n = parseInt(numBuf, 10);
     numBuf = '';
     show('numinput', false);
-    if (mode !== 'browse' && mode !== 'player') return;   // another screen was opened meanwhile
+    if (mode !== 'browse' && mode !== 'player' && mode !== 'guide') return;   // another screen was opened meanwhile
     for (var i = 0; i < channels.length; i++) if (channels[i].num === n) {
       if (mode === 'player') {
         tlTarget = null; clearTimeout(tlTimer);
         cur = i; stopStream(); startStream(i); showOverlay('play');
       }
+      else if (mode === 'guide') guideGo(i);
       else openPlayer(i);
       return;
     }
@@ -1713,10 +1720,11 @@ function visibleFocusables(rootId) { return focusables(rootId).filter(function (
 function hideAllScreens() {
   closeSide(); closeTracks();
   pin = null; ddOpen = false;
-  ['list', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner'].forEach(function (id) { show(id, false); });
+  ['list', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner', 'guide', 'g-more'].forEach(function (id) { show(id, false); });
 }
 
 function showLogin(msg) {
+  startFull = false;
   stopStream();
   mode = 'login';
   document.body.className = '';
@@ -1887,7 +1895,7 @@ function onLangChange() {
   renderLoginLang();
   if (mode === 'settings') renderSettings();
   if (mode === 'profile') $('p-prof').textContent = profileName ? T('Profil: ') + profileName : '';
-  if (channels && channels.length) { try { renderList(); } catch (e) {} }
+  if (channels && channels.length) { try { renderList(); renderGuide(); } catch (e) {} }
   if ($('ov').className.indexOf('hidden') < 0) { try { renderOverlay(); } catch (e) {} }
 }
 $('p-settings').onclick = openSettings;
@@ -1999,7 +2007,7 @@ function switchProfile(p) {
 function afterLogin() {
   return loadProfiles().then(function (l) {
     if (kidsLocal()) startApp();                       // closed in the kids profile: start there
-    else if (l.length > 1 && !profileId) showProfiles();
+    else if (l.length > 1 && !profileId) { startFull = false; showProfiles(); }
     else {
       var own = l.filter(function (p) { return !p.local; });   // the TV-only Kids profile is always in the list
       if (own.length === 1 && !profileName) profileName = own[0].name;
@@ -2064,16 +2072,17 @@ document.addEventListener('keydown', function (e) {
     e.preventDefault();
     return;
   }
-  if (mode !== 'browse' && mode !== 'player') return;
+  if (mode !== 'browse' && mode !== 'player' && mode !== 'guide') return;
   if ((k >= 48 && k <= 57) || (k >= 96 && k <= 105)) { digit(String((k - 48) % 48 % 10)); e.preventDefault(); return; }
-  if (k === KEY.RED || k === KEY.P) { if (mode === 'player') backToList(); openProfile(); e.preventDefault(); return; }
-  var handled = mode === 'browse' ? browseKey(k, isBack) : playerKey(k, isBack);
+  if (k === KEY.RED || k === KEY.P) { gFrom = false; if (mode === 'guide') { g.ret = 'browse'; closeGuide(); } if (mode === 'player') backToList(); openProfile(); e.preventDefault(); return; }
+  if (mode !== 'guide' && (k === KEY.GUIDE || k === KEY.GREEN || k === KEY.G)) { openGuide(); e.preventDefault(); return; }
+  var handled = mode === 'browse' ? browseKey(k, isBack) : mode === 'guide' ? guideKey(k, isBack) : playerKey(k, isBack);
   if (handled) e.preventDefault();
 });
 
 // Stop the stream when the app goes to the background (the provider limits concurrent DRM sessions)
 document.addEventListener('visibilitychange', function () {
-  if (mode !== 'player' && mode !== 'browse') return;
+  if (mode !== 'player' && mode !== 'browse' && mode !== 'guide') return;
   if (document.hidden) {
     if (!streamOn) return;
     var cp = cuPos();
@@ -2120,6 +2129,7 @@ function hideSplash() {
 }
 $('tb-logo').style.visibility = 'hidden'; // the big logo flies into the header logo's place
 
+var startFull = false;   // only for the first start, not after signing in or choosing a profile
 function startApp() {
   mode = 'loading';
   show('loading', true);
@@ -2127,7 +2137,7 @@ function startApp() {
   return api('/api/channels').then(function (list) {
     channels = kidsMode() ? list.filter(isKidsChannel) : list;
     normalizeNumbers();
-    catCache = null; rowCache = {}; $('l-items').innerHTML = '';
+    catCache = null; rowCache = {}; $('l-items').innerHTML = ''; guideReset(); gFrom = false;
     document.documentElement.classList.toggle('kids', kidsMode());   // on <html>: body.className is rewritten often
     if (kidsMode()) { catFilter = null; tab = 'all'; }
     show('loading', false);
@@ -2139,12 +2149,14 @@ function startApp() {
     // always start on the All channels tab
     openBrowse('all');
     hideSplash();
-    // the last watched channel starts small in the list
-    if (cur >= 0 && !streamOn) startStream(cur);
+    // when the app starts signed in, the last watched channel opens full screen; otherwise it starts small in the list
+    if (cur >= 0 && startFull) openPlayer(cur);
+    else if (cur >= 0 && !streamOn) startStream(cur);
+    startFull = false;
     loadEpg();
     if (!timersStarted) {
       timersStarted = true;
-      setInterval(function () { if (mode === 'browse' || mode === 'player') loadEpg(); }, 5 * 60 * 1000);
+      setInterval(function () { if (mode === 'browse' || mode === 'player' || mode === 'guide') loadEpg(); }, 5 * 60 * 1000);
       setInterval(function () { if (mode === 'browse') tickList(); }, 60 * 1000);
     }
   }).catch(function (e) {
@@ -2162,7 +2174,7 @@ startService()
     user = st.user;
     profileId = st.profileId;
     profileName = st.profileName;
-    if (st.loggedIn) return afterLogin();
+    if (st.loggedIn) { startFull = true; return afterLogin(); }
     showLogin();
   })
   .catch(function (e) {
@@ -2175,7 +2187,7 @@ $('tab-all').onclick = function () { if (tab === 'all') { sel = -1; headIdx = 0;
 $('tab-cat').onclick = function () { setTab('cat'); };
 
 // ---------- Magic Remote: hover and wheel ----------
-[['tab-all', 0], ['tab-fav', 1], ['l-profile', 4]].forEach(function (h) {
+[['tab-all', 0], ['tab-fav', 1], ['tab-guide', 5], ['l-profile', 4]].forEach(function (h) {
   $(h[0]).addEventListener('mouseenter', function () {
     if (!pointerMoved() || mode !== 'browse' || (sel === -1 && headIdx === h[1])) return;
     if (ddOpen && h[1] !== 0) closeDropdown();

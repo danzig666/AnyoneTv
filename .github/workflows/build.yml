@@ -21,7 +21,7 @@ jobs:
           node-version: 22
       - name: Check syntax
         run: |
-          for f in webos/app/app.js webos/app/i18n.js webos/service/core.cjs webos/service/service.js scripts/*.mjs; do
+          for f in webos/app/app.js webos/app/guide.js webos/app/i18n.js webos/service/core.cjs webos/service/service.js scripts/*.mjs; do
             node --check "$f"
           done
       - name: Install the webOS CLI

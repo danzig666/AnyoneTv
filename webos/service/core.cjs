@@ -689,6 +689,12 @@ function createProxy(o) {
         return teardown().then(clearLogin).then(function () { log('kijelentkezve'); json(res, 200, { ok: true }); });
       if (req.method === 'GET' && path === '/api/channels') return channels().then(function (l) { json(res, 200, l); });
       if (req.method === 'GET' && path === '/api/epg') return epg().then(function (m) { json(res, 200, m); });
+      if (req.method === 'GET' && path === '/api/guide') {   // one day of some channels, for the TV guide screen
+        var q = new URL(req.url, 'http://x').searchParams, from = Number(q.get('from')), to = Number(q.get('to'));
+        var ids = String(q.get('ids') || '').split(',').filter(function (id) { return /^[\w.:-]{1,80}$/.test(id); });
+        if (!(from > 0 && to > from && to - from <= 26 * 3600) || !ids.length || ids.length > 30) throw Object.assign(new Error('Invalid guide request'), { status: 400 });
+        return token().then(function (at) { return api.getEpg(at, ids, from, to - 1); }).then(function (m) { json(res, 200, m); });
+      }
       if (req.method === 'POST' && path === '/api/play')
         return readBody(req).then(function (b) {
           var p = JSON.parse(b.toString('utf8') || '{}');
