@@ -32,8 +32,17 @@ function saveState(s) {
 
 var proxy = null;
 var listening = false;
+var waiting = null;   // callbacks while the server is starting (listen() must not be called twice)
+function started(err) {
+  var cbs = waiting || [];
+  waiting = null;
+  if (!err) listening = true;
+  cbs.forEach(function (cb) { cb(err); });
+}
 function ensureServer(cb) {
   if (listening) return cb(null);
+  if (waiting) { waiting.push(cb); return; }
+  waiting = [cb];
   if (!proxy) {
     proxy = core.createProxy({
       profile: config.profile || 'android',
@@ -43,17 +52,17 @@ function ensureServer(cb) {
       log: log,
     });
     proxy.server.on('error', function (e) {
-      if (e.code === 'EADDRINUSE') { listening = true; return cb(null); } // already running
-      cb(e);
+      started(e.code === 'EADDRINUSE' ? null : e); // in use: already running
     });
   }
-  proxy.server.listen(PORT, '127.0.0.1', function () { listening = true; log('szerver fut: ' + PORT); cb(null); });
+  proxy.server.listen(PORT, '127.0.0.1', function () { log('szerver fut: ' + PORT); started(null); });
 }
 
 var keepAlive = null;
 var subscribers = 0;
 
 service.register('start', function (msg) {
+  if (msg.isSubscription) subscribers++;
   ensureServer(function (err) {
     if (err) return msg.respond({ returnValue: false, errorText: err.message });
     if (!keepAlive) {
@@ -64,6 +73,7 @@ service.register('start', function (msg) {
 }, function cancel() {
   // the app was closed: tear down the DRM session, the service may stop
   subscribers = Math.max(0, subscribers - 1);
+  if (subscribers) return; // the app was restarted: its new instance is still using the service
   if (proxy) proxy.teardown();
   if (keepAlive) {
     service.activityManager.complete(keepAlive, function () {});
