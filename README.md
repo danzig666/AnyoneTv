@@ -17,7 +17,7 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 - Opens the last watched channel full screen at start, if you are already signed in
 - Catch-up and seeking where One TV allows it (about 7 days back), with the timeline or the ⏪ / ⏩ keys
 - Favourites, category filter, profile selection ("Who's watching?") and a PIN-protected Kids profile
-- Channel switching with CH+ / CH−, number keys or a side channel list (◀); small preview while browsing
+- Channel switching with CH+ / CH−, number keys or a side channel list (◀); the running channel stays visible in the list, only OK switches
 - Hungarian subtitles on/off, adjustable subtitle size and background
 - Gear menu in the player: quality (Automatic, or one of the channel's three highest resolutions, e.g. 1080p / 720p / 404p), subtitles and audio track
 - Video is always pre-buffered, so short network dips do not stall playback

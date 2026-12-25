@@ -12,8 +12,6 @@ var BASE = IS_TV ? 'http://127.0.0.1:' + SERVICE_PORT : location.origin;
 var USE_PROXY = true; // the CDN sends no CORS headers, so media is fetched through the background service
 var ZAP_DELAY = 600;  // ms – wait this long after zapping before asking for a DRM session (their number is limited)
 var OV_TIMEOUT = 5000;
-var PREVIEW_ON_HOVER = true; // staying on a channel in the list for PREVIEW_DELAY starts a small preview
-var PREVIEW_DELAY = 2000;
 
 var KEY = {
   LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, BACKSPACE: 8, ESC: 27,
@@ -47,7 +45,6 @@ var serviceBridge = null; // the subscription keeps the background service alive
 var timersStarted = false;
 var profileReturn = 'browse';
 var streamOn = false;     // is a stream running (or starting) – shown small in the list view
-var previewTimer = null;
 var resumeOnShow = false, resumePos = 0;
 var detailOpen = false;
 var restartFocus = false;
@@ -193,7 +190,7 @@ function renderChips() {
     var b = document.createElement('span');
     b.className = 'chip' + (n === c ? ' on' : '');
     b.textContent = n;
-    b.onclick = function () { catSel = n; try { localStorage.setItem('catSel', n); } catch (e) {} sel = 0; renderList(); schedulePreview(); };
+    b.onclick = function () { catSel = n; try { localStorage.setItem('catSel', n); } catch (e) {} sel = 0; renderList(); };
     box.appendChild(b);
     if (n === c) onEl = b;
   });
@@ -234,7 +231,6 @@ function ddPick() {
   sel = -1; headIdx = 0;                 // the focus stays on the category; Down goes into the list
   detailOpen = false; heartFocus = false;
   renderList();
-  schedulePreview();
 }
 function view(t) {
   t = t || tab;
@@ -338,7 +334,7 @@ function createPlayer() {
 }
 function bindVideo(v) {
   function on(type, fn) { v.addEventListener(type, function () { if (v === video) fn(); }); }
-  on('playing', function () { if (mode !== 'browse' || view()[sel] === cur) setPreviewHidden(false); show('spinner', false); updatePlayBtn(); hasPlayed = true; recoverOk(); });
+  on('playing', function () { show('spinner', false); updatePlayBtn(); hasPlayed = true; recoverOk(); });
   on('play', updatePlayBtn);
   on('pause', updatePlayBtn);
   on('ended', onVideoEnded);
@@ -487,7 +483,6 @@ function restartFromList(i) {
   if (!nn.now) return;
   restartFocus = false;
   if (tab === 'cat' && sel >= 0) playCat = curCat();
-  clearTimeout(previewTimer);
   mode = 'player';
   document.body.className = '';
   placePip();
@@ -618,7 +613,7 @@ function startStream(i, opts) {
   if (!opts.keepCu) cu = null;
   if (kidsMode() && !progAllowed(opts.keepCu && cu ? cu.prog : nowNext(ch).now)) {
     cu = null;
-    if (mode === 'player') toast(T('Ez a műsor nem gyerekeknek való.'), true, 4000);   // quiet for the list preview
+    if (mode === 'player') toast(T('Ez a műsor nem gyerekeknek való.'), true, 4000);
     if (streamOn) stopStream();
     if (mode === 'player') backToList();
     return Promise.resolve();
@@ -698,7 +693,6 @@ function stopStream() {
   clearNotice();
   updatePip();
   clearTimeout(zapTimer);
-  clearTimeout(previewTimer);
   show('spinner', false);
   if (player) emptyPlayer();
   beaconStop();
@@ -706,7 +700,6 @@ function stopStream() {
 
 // ---------- player screen ----------
 function openPlayer(i) {
-  clearTimeout(previewTimer);
   if (kidsMode() && !progAllowed(nowNext(channels[i]).now)) {
     toast(T('Ez a műsor nem gyerekeknek való.'), true, 4000);
     if (i === cur && streamOn) { stopStream(); renderList(); }
@@ -721,7 +714,7 @@ function openPlayer(i) {
   placePip();
   show('list', false);
   show('detail', false);
-  // if this channel is already playing (preview), do not restart it – no new DRM session needed
+  // if this channel is already playing (small, in the list), do not restart it – no new DRM session needed
   if (!(i === cur && streamOn)) { cur = i; startStream(i); }
   showOverlay('play');
 }
@@ -740,31 +733,6 @@ function updatePip() {
   if (mode !== 'browse') return;
   document.body.className = 'browse' + (streamOn ? ' pip' : '') + (videoFocus ? ' vfocus' : '') + (tab === 'cat' ? ' cattab' : '');
   placePip();
-}
-
-/** In the list the preview of the previous channel is hidden and silent while another row is selected,
- *  until the new channel actually plays (or the selection returns to the playing channel). */
-var pvHidden = false;
-function setPreviewHidden(h) {
-  if (pvHidden === h) return;
-  pvHidden = h;
-  video.style.visibility = h ? 'hidden' : '';
-  video.volume = h ? 0 : 1;
-}
-/** Preview: staying on the selected row for PREVIEW_DELAY starts that channel small. */
-function schedulePreview() {
-  clearTimeout(previewTimer);
-  if (mode === 'browse' && sel >= 0 && streamOn) setPreviewHidden(view()[sel] !== cur);
-  if (!PREVIEW_ON_HOVER || mode !== 'browse' || sel < 0) return;
-  var idx = view()[sel];
-  if (idx == null || (idx === cur && streamOn)) return;
-  previewTimer = setTimeout(function () {
-    if (mode !== 'browse' || view()[sel] !== idx) return;
-    if (tab === 'cat') playCat = curCat();
-    cur = idx;
-    startStream(idx);
-    renderList();
-  }, PREVIEW_DELAY);
 }
 
 /** Zap within the current tab; the stream starts only after a short pause. */
@@ -1422,7 +1390,7 @@ function makeRow(i) {
   row.onmouseenter = function () {
     if (!pointerMoved() || (sel === row._pos && !heartFocus) || detailOpen) return;
     sel = row._pos; heartFocus = restartFocus = videoFocus = false; ddOpen = false;
-    keepStart = true; renderList(); schedulePreview();
+    keepStart = true; renderList();
   };
   return row;
 }
@@ -1500,8 +1468,10 @@ function renderDetail() {
 var pipSize = null; // size with the description closed; stays the same when it is opened
 function placePip() {
   if (notice) setTimeout(renderNotice, 0);
-  if (mode !== 'browse') setPreviewHidden(false);
   var vs = video.style, ss = $('spinner').style, det = $('detail');
+  // moving in the list does not switch: the small picture names its channel while another one is selected
+  var other = mode === 'browse' && streamOn && channels[cur] && sel >= 0 && view()[sel] !== cur;
+  show('pip-name', !!other);
   if (!/\bpip\b/.test(document.body.className)) {
     vs.left = vs.top = vs.width = vs.height = ss.left = ss.top = '';
     det.style.removeProperty('bottom'); det.style.removeProperty('overflow'); det.style.removeProperty('top'); det.style.removeProperty('max-height');
@@ -1557,6 +1527,10 @@ function placePip() {
   vs.top = top + 'px';
   vs.width = w + 'px';
   vs.height = hgt + 'px';
+  if (other) {
+    $('pip-name').textContent = T('Most megy: ') + channels[cur].name;
+    $('pip-name').style.left = vs.left; $('pip-name').style.top = vs.top;
+  }
   ss.left = (r.left + r.width / 2) + 'px';
   ss.top = (top + hgt / 2) + 'px';
 }
@@ -1570,7 +1544,6 @@ function setTab(t) {
   heartFocus = false;
   restartFocus = false;
   renderList();
-  schedulePreview();
 }
 
 function posOfCur() {
@@ -1616,7 +1589,6 @@ function moveSel(delta) {
   videoFocus = false;
   detailOpen = false;
   renderList();
-  schedulePreview();
 }
 
 function browseKey(k, isBack) {
@@ -2064,7 +2036,7 @@ $('p-switch').onclick = function () { show('profile', false); showProfiles(); };
 
 // Back in the list asks first; the video keeps playing until the answer is really "exit".
 var exitOpen = false, exitIdx = 0;
-function askExit() { closeSide(); clearTimeout(previewTimer); exitOpen = true; exitIdx = 0; renderExit(); }
+function askExit() { closeSide(); exitOpen = true; exitIdx = 0; renderExit(); }
 function closeExit() { exitOpen = false; renderExit(); }
 function renderExit() {
   show('exit', exitOpen);

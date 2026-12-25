@@ -18,7 +18,7 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 - Visszanézés és tekerés, ahol a OneTV engedi (kb. 7 napra visszamenőleg), az idősávon vagy a ⏪ / ⏩ gombokkal
 - Ha a OneTV a sok csatornaváltás miatt átmenetileg nem indít új adást, az app kiírja az okát, visszaszámol, majd magától újrapróbálja
 - Kedvencek, kategóriaszűrő, profilválasztás („Ki nézi?”) és PIN-kóddal védett gyerekprofil
-- Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); kis előnézet a listában
+- Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); a listában a futó adás kicsiben megy tovább, csatornát csak az OK vált
 - Magyar felirat be/ki, állítható feliratméret és -háttér
 - Fogaskerék menü a lejátszóban: minőség (Automatikus, vagy a csatorna három legnagyobb felbontása közül egy, pl. 1080p / 720p / 404p), felirat és hangsáv
 - Az adást mindig előre tölti, így a rövid netes akadások nem állítják meg a képet
