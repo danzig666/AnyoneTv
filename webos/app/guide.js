@@ -295,10 +295,12 @@ function renderTimes() {
   var box = $('g-times');
   while (box.children.length < G_SPAN / G_STEP) box.appendChild(document.createElement('span'));
   for (var n = 0; n < box.children.length; n++) setText(box.children[n], hhmm(g.win + n * G_STEP));
-  var now = nowSec(), x = gPct(now), line = $('g-now');
+  var now = nowSec(), x = gPct(now);
   setText($('g-clock'), hhmm(now));
-  line.style.display = x >= 0 && x <= 100 ? '' : 'none';
-  line.style.left = x + '%';
+  ['g-clock', 'g-now'].forEach(function (id) {      // the time stands right above the line
+    $(id).style.display = x >= 0 && x <= 100 ? '' : 'none';
+    $(id).style.left = x + '%';
+  });
 }
 function makeGuideRow(i) {
   var row = document.createElement('div'), ch = channels[i];

@@ -548,7 +548,7 @@ body.guide video::cue { visibility: hidden; }
 #g-pip { display: none; position: absolute; right: 2vw; top: 1.6vw; width: 26vw; height: 14.63vw; cursor: pointer; }
 body.gpip #g-pip { display: block; }
 
-.g-info { position: relative; height: 15.4vw; overflow: hidden; }
+.g-info { position: relative; height: 15.1vw; overflow: hidden; }
 body.gpip .g-info { margin-right: 28vw; }
 .g-head { display: flex; align-items: center; gap: .8vw; color: #c9d1e2; font-weight: 600; height: 2.6vw; }
 #g-logo { width: 2.6vw; height: 2.6vw; object-fit: contain; }
@@ -562,7 +562,7 @@ body.gpip .g-info { margin-right: 28vw; }
 #g-desc { margin-top: .5vw; font-size: 1.25vw; line-height: 1.4; color: #b8c0d0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #g-hint { position: absolute; left: 0; bottom: .3vw; font-size: 1.05vw; color: #7d8799; }
 
-.g-strip { position: relative; display: flex; align-items: center; gap: .6vw; height: 3.4vw; margin-top: .8vw; }
+.g-strip { position: relative; display: flex; align-items: center; gap: .6vw; height: 3.4vw; margin-top: .5vw; }
 #g-fixed { flex: none; display: flex; gap: .6vw; padding-right: .8vw; border-right: .12vw solid rgba(255,255,255,.15); }
 #g-days { position: relative; flex: 1; min-width: 0; display: flex; gap: .4vw; overflow: hidden; padding: .3vw 0; }
 .g-chip { flex: none; padding: .45vw 1.1vw; border-radius: 2vw; font-size: 1.15vw; font-weight: 600; color: #aab3c5; background: rgba(255,255,255,.07); white-space: nowrap; cursor: pointer; }
@@ -572,9 +572,9 @@ body.gpip .g-info { margin-right: 28vw; }
 #g-close svg { width: 55%; height: 55%; }
 #g-close:hover { background: #00a4b2; color: #fff; }
 
-.g-timerow { position: relative; display: flex; align-items: center; height: 2.4vw; font-variant-numeric: tabular-nums; }
-.g-corner { flex: none; width: 16vw; display: flex; align-items: center; justify-content: space-between; padding-right: .8vw; }
-#g-clock { font-size: 1.4vw; font-weight: 700; color: #ff6b78; padding-left: .3vw; }
+.g-timerow { position: relative; display: flex; align-items: center; height: 3.5vw; padding-top: 1.3vw; font-variant-numeric: tabular-nums; }
+.g-corner { flex: none; width: 16vw; display: flex; align-items: center; justify-content: flex-end; padding-right: .8vw; }
+#g-clock { position: absolute; top: 0; transform: translateX(-50%); font-size: 1.3vw; line-height: 1.5vw; font-weight: 700; color: #00c2d2; }
 #g-times { flex: 1; display: flex; }
 #g-times span { flex: 1; font-size: 1.1vw; font-weight: 600; color: #9aa6bd; }
 #g-prev, #g-next { width: 2vw; height: 2vw; color: #9aa6bd; cursor: pointer; }
@@ -639,10 +639,10 @@ body.browse .l-head { padding-right: 0; }
 .l-head .tab { white-space: nowrap; flex: none; }
 #tab-all-name { max-width: 14vw; overflow: hidden; text-overflow: ellipsis; }
 
-/* settings: checkbox (drawn, LG's fonts may lack the characters) */
-.s-check { display: flex; align-items: center; align-self: flex-start; margin: 1.1vw 0 0 -.6vw; padding: .4vw .9vw .4vw .6vw; border-radius: .8vw; font-size: .75em; color: #cfd6e2; cursor: pointer; }
-.s-check i { flex: none; width: 1.5vw; height: 1.5vw; margin-right: .8vw; border: .15vw solid #7d8799; border-radius: .35vw; }
-.s-check svg { display: block; width: 100%; height: 100%; visibility: hidden; }
-.s-check.on i { background: #00a4b2; border-color: #00a4b2; color: #fff; }
-.s-check.on svg { visibility: visible; }
-.s-check.focus { background: rgba(0,164,178,.28); color: #fff; box-shadow: 0 0 0 .2vw #00a4b2; }
+/* settings: on / off button, grey while off, also with the focus on it */
+#s-full { min-width: 2.4em; text-align: center; }
+#s-full.focus:not(.on) { background: #3a4150; color: #fff; box-shadow: 0 0 0 .22vw #fff; }
+/* six rows must fit */
+.s-card { padding-top: 1.8vw; padding-bottom: 1.6vw; gap: .3vw; }
+.s-label { margin: .85vw 0 .45vw; }
+#settings .s-legal { margin-top: .8vw; }

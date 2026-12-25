@@ -1982,7 +1982,8 @@ function renderSettings() {
   $('s-pinrow').style.display = kidsMode() ? 'none' : '';
   var pinLabel = !kidsPin() ? 'Nincs beállítva' : pinResetAsk ? 'Biztosan? OK: igen' : 'Visszaállítás';
   renderOpts('s-pin', [{ n: pinLabel }], 0, 5, function () { pinResetPress(); });
-  $('s-full').className = 's-check' + (fullAtStart() ? ' on' : '') + (setRow === 4 ? ' focus' : '');
+  $('s-full').className = 's-opt' + (fullAtStart() ? ' on' : '') + (setRow === 4 ? ' focus' : '');
+  $('s-full').textContent = T(fullAtStart() ? 'Be' : 'Ki');
   $('s-back').className = 's-back' + (setRow === -1 ? ' focus' : '');
   // the sample is proportional to the real TV picture: subtitles scale with the screen width, here with the preview width
   var sm = $('s-sample');
