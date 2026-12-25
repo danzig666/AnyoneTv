@@ -127,6 +127,8 @@ A fülek sorának jobb végén:
   feliratméret és -háttér, induláskor teljes képernyő, gyerekprofil PIN-kód)
 - a **Kilépés** gomb (kijelölve piros) bezárja az appot
 
+![Ki nézi?](docs/images/profiles.png)
+
 ## Gyerekprofil
 
 A profilválasztóban („Ki nézi?”) van egy **Gyerek** profil, amely csak a tévéden létezik, a OneTV-fiókodon

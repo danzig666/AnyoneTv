@@ -128,6 +128,8 @@ At the right end of the tab row:
   and background, full screen at start, Kids profile PIN)
 - the **Exit** button (red when selected) closes the app
 
+![Who's watching?](docs/images/profiles.png)
+
 ## Kids profile
 
 The profile picker ("Who's watching?") has a **Kids** profile that exists only on your TV; your One TV account
