@@ -304,7 +304,7 @@ function createPlayer() {
       if (type === T.LICENSE) return sessionReady;    // the stream loads while the DRM session is still being set up
     });
     // a replaced player may still send events: ignore them
-    p.addEventListener('error', function (e) { if (p === player) onPlayerError(e.detail); });
+    p.addEventListener('error', function (e) { if (p === player && refused !== playToken) onPlayerError(e.detail); });
     p.addEventListener('buffering', function (e) {
       if (p !== player) return;
       show('spinner', mode === 'player' && e.buffering);
@@ -523,6 +523,7 @@ function mark(step) {
   var z = zapTimes[zapTimes.length - 1];
   if (z && !z[step]) z[step] = Date.now() - zapStart;
 }
+var refused = -1;        // the start whose session was refused: the player's own error about it (no licence) says less
 var sessionReady = Promise.resolve();   // the DRM session of the newest start; licence requests wait for it
 /** Sets up the DRM session and loads the stream side by side. With opts.sessionAt (while zapping) the video already
  *  loads, but the session is only asked for at that time: a channel that is just passed by uses no session. */
@@ -533,6 +534,9 @@ function playAndLoad(ch, opts, my) {
     if (my !== playToken) throw new Error('superseded');
     playId = Date.now() + '-' + my;
     return postJson('/api/play', { drmId: ch.drmId, id: playId });
+  }).catch(function (e) {
+    if (my === playToken) { refused = my; mark('refused'); zapTimes[zapTimes.length - 1].why = e.message; }
+    throw e;
   });
   session.then(function () { if (my === playToken) mark('session'); }, function () {});
   configureVideo();
