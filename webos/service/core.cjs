@@ -511,7 +511,9 @@ function createProxy(o) {
     }).then(function (r) { log('teardown ' + s.drmId + ': HTTP ' + r.status); }, function (e) { log('teardown hiba: ' + e.message); });
   }
 
-  function startPlayback(drmId) {
+  var playId = null;   // id of the stream the app asked for last
+  function startPlayback(drmId, id) {
+    playId = id || null;
     return teardown().then(token).then(function (at) { return api.getContentToken(at, drmId); }).then(function (ct) {
       if (!ct || !ct.content_token) throw new Error('No content_token in the response');
       return api.setupDrmSession(ct.content_token).then(function (setup) {
@@ -669,7 +671,7 @@ function createProxy(o) {
       if (req.method === 'GET' && path === '/api/ping') return json(res, 200, { ok: true, device: DEVICE.nagra_device_type });
       if (req.method === 'GET' && path === '/api/status')
         return getState().then(function (st) {
-          json(res, 200, { loggedIn: !!(st.user && st.pass), user: st.user || null, profileId: st.profileId || null, profileName: st.profileName || null });
+          json(res, 200, { loggedIn: !!(st.user && st.pass), user: st.user || null, profileId: st.profileId || null, profileName: st.profileName || null, newDevice: !st.deviceId });
         });
       if (req.method === 'GET' && path === '/api/profiles')
         return listProfiles().then(function (l) { json(res, 200, l); });
@@ -690,11 +692,16 @@ function createProxy(o) {
       if (req.method === 'POST' && path === '/api/play')
         return readBody(req).then(function (b) {
           var p = JSON.parse(b.toString('utf8') || '{}');
-          return startPlayback(p.drmId);
+          return startPlayback(p.drmId, p.id);
         }).then(function () { json(res, 200, { ok: true }); });
       if (req.method === 'POST' && path === '/api/license')
         return readBody(req).then(license).then(function (out) { send(res, 200, out, 'application/octet-stream'); });
-      if (req.method === 'POST' && path === '/api/stop') return teardown().then(function () { json(res, 200, { ok: true }); });
+      if (req.method === 'POST' && path === '/api/stop') {
+        // a stop that arrives after the next stream was started (its session is closed already) must not close the new one
+        var stopId = new URL(req.url, 'http://x').searchParams.get('id');
+        if (stopId && playId && stopId !== playId) { log('late stop ignored'); return json(res, 200, { ok: true }); }
+        return teardown().then(function () { json(res, 200, { ok: true }); });
+      }
       if (req.method === 'GET' && path.indexOf('/p/') === 0) return mediaProxy(req, res, path);
       send(res, 404, 'Nincs ilyen');
     }).catch(fail);

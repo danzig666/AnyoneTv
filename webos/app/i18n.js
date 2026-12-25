@@ -54,6 +54,8 @@ var EN = {
   // login
   'Jelentkezz be a OneTV fiókoddal': 'Sign in with your OneTV account',
   'Nem hivatalos alkalmazás OneTV-előfizetőknek': 'Unofficial app for OneTV subscribers',
+  'Ezen a tévén nincs mentett eszközazonosító: a bejelentkezés új eszközhelyet foglal a OneTV-fiókodban.':
+    'No device ID is saved on this TV: signing in takes a new device slot of your OneTV account.',
   'E-mail cím': 'E-mail address',
   'Jelszó': 'Password',
   'Bejelentkezés': 'Sign in',
