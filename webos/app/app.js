@@ -10,7 +10,7 @@ var SERVICE_PORT = 47800;
 var IS_TV = typeof window.PalmServiceBridge !== 'undefined';
 var BASE = IS_TV ? 'http://127.0.0.1:' + SERVICE_PORT : location.origin;
 var USE_PROXY = true; // the CDN sends no CORS headers, so media is fetched through the background service
-var ZAP_DELAY = 900;  // ms – wait this long after zapping before the stream starts (DRM session limit)
+var ZAP_DELAY = 600;  // ms – wait this long after zapping before asking for a DRM session (their number is limited)
 var OV_TIMEOUT = 5000;
 var PREVIEW_ON_HOVER = true; // staying on a channel in the list for PREVIEW_DELAY starts a small preview
 var PREVIEW_DELAY = 2000;
@@ -282,8 +282,22 @@ function toProxy(uri) {
   return BASE + '/p/' + u.protocol.replace(':', '') + '/' + u.host + u.pathname + u.search;
 }
 
+/** Before the next channel Shaka closes the DRM session and waits for its "closed" signal. LG TVs close it in some 40 ms
+ *  but never send the signal, so every channel change lost the 1 s limit of that wait. A finished close() is enough. */
+function closeSessionsFast() {
+  var P = window.MediaKeySession && MediaKeySession.prototype;
+  var d = P && Object.getOwnPropertyDescriptor(P, 'closed'), close = P && P.close;
+  if (!d || !d.get || !d.configurable || !close) return;
+  var closing = new WeakMap();
+  P.close = function () { var r = close.apply(this, arguments); closing.set(this, r); return r; };
+  Object.defineProperty(P, 'closed', { configurable: true, enumerable: d.enumerable, get: function () {
+    var c = d.get.call(this), r = closing.get(this);
+    return r ? Promise.race([c, r]) : c;
+  } });
+}
 function initPlayer() {
   shaka.polyfill.installAll();
+  if (IS_TV) try { closeSessionsFast(); } catch (e) {}
   if (!shaka.Player.isBrowserSupported()) throw new Error(T('A Shaka Player nem támogatott ezen az eszközön'));
   bindVideo(video);
   return createPlayer();
@@ -301,10 +315,24 @@ function createPlayer() {
     var T = shaka.net.NetworkingEngine.RequestType;
     p.getNetworkingEngine().registerRequestFilter(function (type, req) {
       if (USE_PROXY && (type === T.MANIFEST || type === T.SEGMENT)) req.uris = req.uris.map(toProxy);
+      if (type === T.LICENSE) return sessionReady;    // the stream loads while the DRM session is still being set up
     });
     // a replaced player may still send events: ignore them
-    p.addEventListener('error', function (e) { if (p === player) onPlayerError(e.detail); });
-    p.addEventListener('buffering', function (e) { if (p === player) show('spinner', mode === 'player' && e.buffering); });
+    p.addEventListener('error', function (e) { if (p === player && refused !== playToken) onPlayerError(e.detail); });
+    p.addEventListener('buffering', function (e) {
+      if (p !== player) return;
+      show('spinner', mode === 'player' && e.buffering);
+      if (e.buffering) { startBuffering = starting; return; }
+      if (!startBuffering) return;          // also reported once before the stream loads: that is not the start
+      startBuffering = false;
+      mark('plays');
+      var my = playToken;
+      setTimeout(function () {
+        if (my !== playToken || p !== player) return;
+        starting = false;
+        p.configure({ streaming: { rebufferingGoal: REBUFFER } });
+      }, START_PHASE);
+    });
   });
 }
 function bindVideo(v) {
@@ -336,10 +364,20 @@ function replacePlayer() {
   oldP.destroy().catch(function () {});
   return withLimit(createPlayer());
 }
+/** Closes the running stream. It takes the TV about half a second, so an already empty player is not closed again. */
+var emptied = null;      // { p: player, done: promise } from the unload until the next load
+function emptyPlayer() {
+  var p = player;
+  if (!emptied || emptied.p !== p) {
+    var e = emptied = { p: p, done: p.unload() };
+    e.done.catch(function () { if (emptied === e) emptied = null; });
+  }
+  return emptied.done;
+}
 /** Closes the previous stream; only the newest start (my) may replace a stuck player. */
 function unloadPlayer(my) {
   var p = player;
-  return withLimit(p.unload()).catch(function (e) {
+  return withLimit(emptyPlayer()).catch(function (e) {
     if (!e.stuck) throw e;
     if (my === playToken && p === player) return replacePlayer();
   });
@@ -497,6 +535,40 @@ function seekBy(sec) {
 }
 function mmss(sec) { sec = Math.floor(sec); var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(sec % 60); }
 
+// Steps of the last channel starts with their times in ms, to see what takes long (readable in the debugger).
+var zapTimes = [], zapStart = 0;
+function mark(step) {
+  if (!step) { zapStart = Date.now(); zapTimes.push({}); if (zapTimes.length > 20) zapTimes.shift(); return; }
+  var z = zapTimes[zapTimes.length - 1];
+  if (z && !z[step]) z[step] = Date.now() - zapStart;
+}
+var refused = -1;        // the start whose session was refused: the player's own error about it (no licence) says less
+var sessionReady = Promise.resolve();   // the DRM session of the newest start; licence requests wait for it
+/** Sets up the DRM session and loads the stream side by side. With opts.sessionAt (while zapping) the video already
+ *  loads, but the session is only asked for at that time: a channel that is just passed by uses no session. */
+function playAndLoad(ch, opts, my) {
+  var p = player, session = sessionReady = new Promise(function (go) {
+    setTimeout(go, Math.max(0, (opts.sessionAt || 0) - Date.now()));
+  }).then(function () {
+    if (my !== playToken) throw new Error('superseded');
+    playId = Date.now() + '-' + my;
+    return postJson('/api/play', { drmId: ch.drmId, id: playId });
+  }).catch(function (e) {
+    if (my === playToken) { refused = my; mark('refused'); zapTimes[zapTimes.length - 1].why = e.message; }
+    throw e;
+  });
+  session.then(function () { if (my === playToken) mark('session'); }, function () {});
+  configureVideo();
+  var url = opts.url || ch.manifestUrl;
+  emptied = null;
+  var load = opts.seek ? p.load(url, opts.seek) : p.load(url);
+  load.then(function () { if (my === playToken) mark('loaded'); }, function () {});
+  return session.then(function () { return load; }, function (e) {
+    if (my === playToken && p === player) emptyPlayer();   // no session: stop loading, report the session's error
+    throw e;
+  });
+}
+
 function startStream(i, opts) {
   opts = opts || {};
   var ch = channels[i];
@@ -513,13 +585,14 @@ function startStream(i, opts) {
   if (!opts.recover) { recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null; }
   if (typeof closeTracks === 'function') closeTracks();
   var my = ++playToken;
+  starting = true; startBuffering = false;
+  mark();
   streamOn = true;
   updatePip();
   show('spinner', true);
   try { localStorage.setItem('lastChannel', ch.drmId); } catch (e) {}
   return unloadPlayer(my)
-    .then(function () { if (my === playToken) { playId = Date.now() + '-' + my; return postJson('/api/play', { drmId: ch.drmId, id: playId }); } })
-    .then(function () { if (my === playToken) { configureVideo(); return opts.seek ? player.load(opts.url || ch.manifestUrl, opts.seek) : player.load(opts.url || ch.manifestUrl); } })
+    .then(function () { if (my === playToken) { mark('unloaded'); return playAndLoad(ch, opts, my); } })
     .then(function () {
       if (my === playToken) { applyQuality(); applyTrackPrefs(); ensurePlaying(); }
       if (my !== playToken || !opts.seek) return;
@@ -573,7 +646,7 @@ function stopStream() {
   clearTimeout(zapTimer);
   clearTimeout(previewTimer);
   show('spinner', false);
-  if (player) player.unload();
+  if (player) emptyPlayer();
   beaconStop();
 }
 
@@ -658,12 +731,14 @@ function zapTo(idx) {
   clearTimeout(tlTimer);
   cu = null;               // catch-up belongs to the previous channel
   cur = idx;
-  playToken++;
-  if (player) player.unload();
-  show('spinner', true);
-  renderOverlay();
   clearTimeout(zapTimer);
-  zapTimer = setTimeout(function () { startStream(cur); }, ZAP_DELAY);
+  if (kidsMode()) {        // the check for blocked programmes comes only once the zapping stops
+    playToken++;
+    if (player) emptyPlayer();
+    show('spinner', true);
+    zapTimer = setTimeout(function () { startStream(cur); }, ZAP_DELAY);
+  } else startStream(cur, { sessionAt: Date.now() + ZAP_DELAY });
+  renderOverlay();
 }
 
 function togglePause() {
@@ -940,6 +1015,9 @@ function sideKey(k, isBack) {
 // Pre-buffering is always on; the live delay is 15 s for auto / top resolution and 30 s for the lower ones.
 var BUFFER_AHEAD = 45;   // seconds of video loaded ahead
 var REBUFFER = 8;        // after a stall, wait for this many seconds before playing on
+var START_BUFFER = 0.5;  // a new channel starts with this many: with 8 the first picture stood still for seconds
+var START_PHASE = 10000; // ms after it first plays; only then does REBUFFER apply, so a short dip right after the start is no long stop
+var starting = false, startBuffering = false;
 // seconds behind the live edge (room for the buffer on live streams; OneTV keeps only 60 s behind live)
 var LIVE_DELAY_TOP = 15, LIVE_DELAY_LOWER = 30;
 var DEFAULT_HEIGHTS = [1080, 720, 404];   // shown before any channel has been played
@@ -1007,7 +1085,7 @@ function configureVideo() {
   var ch = cur >= 0 ? channels[cur] : null;
   var known = ch && chHeights[ch.drmId];
   player.configure({
-    streaming: { bufferingGoal: BUFFER_AHEAD, rebufferingGoal: REBUFFER },
+    streaming: { bufferingGoal: BUFFER_AHEAD, rebufferingGoal: starting ? START_BUFFER : REBUFFER },
     manifest: { defaultPresentationDelay: liveDelay(heightsFor(ch, false)) },
     abr: { restrictions: known ? qualityRestrictions(known) : { minHeight: 0, maxHeight: Infinity } },
   });
@@ -1488,6 +1566,10 @@ function moveSel(delta) {
 
 function browseKey(k, isBack) {
   var v = view();
+  if (k === KEY.YELLOW) {                 // all channels <-> favourites, from anywhere in the list
+    if (!kidsMode()) { ddOpen = false; setTab(tab === 'fav' ? 'all' : 'fav'); moveSel(1); }
+    return true;
+  }
   if (sel === -2) {
     if (k === KEY.LEFT || k === KEY.RIGHT) { setCat(k === KEY.LEFT ? -1 : 1); renderList(); }
     else if (k === KEY.UP) moveSel(-1);
@@ -1518,8 +1600,7 @@ function browseKey(k, isBack) {
       else if (headIdx === 3) openSettings();
       else if (headIdx === 5) openGuide();
       else openProfile();
-    } else if (isBack && headIdx !== 4) { headIdx = 4; renderHead(); }   // Back: list -> category -> logo (Profile) -> exit question
-    else if (isBack) exitApp();
+    } else if (isBack) askExit();
     else return false;
     return true;
   }
@@ -1553,7 +1634,7 @@ function browseKey(k, isBack) {
   }
   else if (isBack && detailOpen) { detailOpen = false; renderList(); }
   else if (isBack && (heartFocus || restartFocus)) { heartFocus = restartFocus = false; renderList(); }
-  else if (isBack) { sel = -1; headIdx = headHome(); renderList(); }   // first up to the category / tab row; Back there asks to exit
+  else if (isBack) askExit();
   else return false;
   return true;
 }
@@ -1719,8 +1800,8 @@ function visibleFocusables(rootId) { return focusables(rootId).filter(function (
 
 function hideAllScreens() {
   closeSide(); closeTracks();
-  pin = null; ddOpen = false;
-  ['list', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner', 'guide', 'g-more'].forEach(function (id) { show(id, false); });
+  pin = null; ddOpen = false; exitOpen = false;
+  ['list', 'exit', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner', 'guide', 'g-more'].forEach(function (id) { show(id, false); });
 }
 
 function showLogin(msg) {
@@ -1926,10 +2007,31 @@ $('p-close').onclick = closeProfile;
 $('l-profile').onclick = openProfile;
 $('p-switch').onclick = function () { show('profile', false); showProfiles(); };
 
-function exitApp() {
-  stopStream();
-  if (IS_TV && window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack();
+// Back in the list asks first; the video keeps playing until the answer is really "exit".
+var exitOpen = false, exitIdx = 0;
+function askExit() { closeSide(); clearTimeout(previewTimer); exitOpen = true; exitIdx = 0; renderExit(); }
+function closeExit() { exitOpen = false; renderExit(); }
+function renderExit() {
+  show('exit', exitOpen);
+  $('ex-yes').className = 'ex-btn' + (exitIdx === 0 ? ' focus' : '');
+  $('ex-no').className = 'ex-btn' + (exitIdx === 1 ? ' focus' : '');
 }
+function exitKey(k, isBack) {
+  if (isBack) closeExit();
+  else if (k === KEY.LEFT || k === KEY.RIGHT) { exitIdx = k === KEY.LEFT ? 0 : 1; renderExit(); }
+  else if (k === KEY.OK) { if (exitIdx === 0) exitApp(); else closeExit(); }
+}
+function exitApp() {
+  closeExit();
+  stopStream();
+  if (!IS_TV) return;
+  setTimeout(function () { window.close(); }, 200);      // closes the app without a second question from webOS
+  setTimeout(function () { if (!document.hidden && window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack(); }, 2000);
+}
+[['ex-yes', 0], ['ex-no', 1]].forEach(function (b) {
+  $(b[0]).onmouseenter = function () { exitIdx = b[1]; renderExit(); };
+  $(b[0]).onclick = function () { if (b[1] === 0) exitApp(); else closeExit(); };
+});
 
 // ---------- profile picker ----------
 function loadProfiles() {
@@ -2021,6 +2123,7 @@ document.addEventListener('keydown', function (e) {
   var k = e.keyCode;
   var isBack = k === KEY.BACK || k === KEY.ESC || (k === KEY.BACKSPACE && mode !== 'login');
   if (pinOpen()) { if (pinKey(e, k, isBack)) { e.preventDefault(); e.stopPropagation(); } return; }
+  if (exitOpen) { exitKey(k, isBack); e.preventDefault(); e.stopPropagation(); return; }
 
   if (mode === 'login') {
     var typing = document.activeElement && document.activeElement.tagName === 'INPUT';
@@ -2034,7 +2137,7 @@ document.addEventListener('keydown', function (e) {
       if (focusIdx === 3) { if (!LANG_CHOSEN) setLang(LANG); setFocus('login', $('lg-user').value ? 1 : 0); }
       else if (focusIdx === 2 || (focusIdx === 1 && $('lg-pass').value)) submitLogin();
       else setFocus('login', focusIdx + 1);
-    } else if (isBack && !typing) exitApp();
+    } else if (isBack && !typing) askExit();
     else return;
     e.preventDefault();
     return;
@@ -2043,7 +2146,7 @@ document.addEventListener('keydown', function (e) {
     if (k === KEY.LEFT) { ppIdx = Math.max(0, ppIdx - 1); renderProfiles(); }
     else if (k === KEY.RIGHT) { ppIdx = Math.min(profileList.length - 1, ppIdx + 1); renderProfiles(); }
     else if (k === KEY.OK) chooseProfile();
-    else if (isBack) { if (profileId) { show('profiles', false); startApp(); } else exitApp(); }
+    else if (isBack) { if (profileId) { show('profiles', false); startApp(); } else askExit(); }
     else return;
     e.preventDefault();
     return;
@@ -2083,6 +2186,7 @@ document.addEventListener('keydown', function (e) {
 
 // Stop the stream when the app goes to the background (the provider limits concurrent DRM sessions)
 document.addEventListener('visibilitychange', function () {
+  if (document.hidden && exitOpen) closeExit();
   if (mode !== 'player' && mode !== 'browse' && mode !== 'guide') return;
   if (document.hidden) {
     if (!streamOn) return;
