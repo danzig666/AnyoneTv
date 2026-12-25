@@ -12,7 +12,9 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 
 ## Mit tud
 
-- Élő adás az előfizetésed összes csatornáján, csatornalogókkal és műsorújsággal (most / következő, leírás)
+- Élő adás az előfizetésed összes csatornáján, csatornalogókkal és műsoradatokkal (most / következő, leírás)
+- Műsorújság 7 napra vissza és 10 napra előre: a futó műsort élőben, a visszanézhetőt az elejétől indítja
+- Induláskor teljes képernyőn folytatja az utoljára nézett csatornát, ha már be vagy jelentkezve
 - Visszanézés és tekerés, ahol a OneTV engedi (kb. 7 napra visszamenőleg), az idősávon vagy a ⏪ / ⏩ gombokkal
 - Kedvencek, kategóriaszűrő, profilválasztás („Ki nézi?”) és PIN-kóddal védett gyerekprofil
 - Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); kis előnézet a listában
@@ -100,6 +102,18 @@ Rootolt tévén (Homebrew Channel) nincs ilyen korlát.
 A vezérlőkben ▲ gombbal érsz az idősávra, ott ◀ / ▶ gombbal tekerhetsz (visszanézhető csatornákon); a ⏪ / ⏩
 gomb ugyanezt teszi közvetlenül. Az utolsó egy percen belül azonnal ugrik, régebbre a műsort az elejétől tölti be.
 Az **ÉLŐ ▸▸** gomb visszavisz az élő adásba.
+
+A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) vagy zöld gombjával nyílik:
+
+| Gomb | Műsorújság |
+|---|---|
+| ◀ / ▶ | Előző / következő műsor |
+| ▲ / ▼, CH+ / CH− | Csatorna, illetve oldalanként |
+| OK | Futó műsor: élőben · visszanézhető (↺): az elejétől · későbbi: leírás |
+| ⏪ / ⏩ | Előző / következő nap |
+| 0–9 | Ugrás a csatornaszámra |
+| Zöld / sárga | Vissza a jelenhez / csak a kedvencek |
+| Vissza | Fel a napokhoz, majd kilépés; műsornézésből vissza a műsorújságba |
 
 A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt: profilváltás, beállítások
 (nyelv, minőség, feliratméret és -háttér) és kijelentkezés.
