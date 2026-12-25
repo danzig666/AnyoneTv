@@ -2075,6 +2075,7 @@ document.addEventListener('keydown', function (e) {
   if (mode !== 'browse' && mode !== 'player' && mode !== 'guide') return;
   if ((k >= 48 && k <= 57) || (k >= 96 && k <= 105)) { digit(String((k - 48) % 48 % 10)); e.preventDefault(); return; }
   if (k === KEY.RED || k === KEY.P) { gFrom = false; if (mode === 'guide') { g.ret = 'browse'; closeGuide(); } if (mode === 'player') backToList(); openProfile(); e.preventDefault(); return; }
+  if (k === KEY.GUIDE && e.repeat) { e.preventDefault(); return; }   // held down: open or close only once
   if (mode !== 'guide' && (k === KEY.GUIDE || k === KEY.GREEN || k === KEY.G)) { openGuide(); e.preventDefault(); return; }
   var handled = mode === 'browse' ? browseKey(k, isBack) : mode === 'guide' ? guideKey(k, isBack) : playerKey(k, isBack);
   if (handled) e.preventDefault();
