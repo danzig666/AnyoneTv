@@ -117,6 +117,7 @@ function rawRequestNode(method, url, opts) {
       res.on('data', function (c) { chunks.push(c); });
       res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
       res.on('error', reject);
+      res.on('aborted', function () { reject(new Error('Megszakadt a kapcsolat: ' + u.host)); }); // Node 12: no 'error' or 'end' here
     });
     req.setTimeout(opts.timeout || 20000, function () { req.destroy(new Error('Időtúllépés: ' + u.host)); });
     req.on('error', reject);
@@ -617,6 +618,7 @@ function createProxy(o) {
           r.on('end', function () { o.onManifest(Buffer.concat(chunks)); });
         }
         r.on('error', function () { res.destroy(); });
+        r.on('aborted', function () { res.destroy(); }); // Node 12: a cut download would hang the player's request
         r.pipe(res);
       });
       up.on('error', function (e) {

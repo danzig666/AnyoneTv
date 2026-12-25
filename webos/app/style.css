@@ -349,7 +349,8 @@ body.browse #detail, body.browse.pip #detail, body.cattab.browse #detail, body.c
 
 /* All channels: category filter dropdown */
 #tab-all { position: relative; display: inline-flex; align-items: center; gap: .4em; }
-#tab-all .caret { font-size: .75em; opacity: .8; }
+/* drawn, not a character: LG's TV fonts have no small down triangle */
+#tab-all .caret { width: .5em; height: .3em; fill: currentColor; opacity: .8; }
 #cat-dd { position: absolute; top: calc(100% + .6vw); left: 0; z-index: 30; min-width: 22vw; max-height: 34vw; overflow-y: auto;
   padding: .6vw 0; border-radius: .9vw; background: rgba(14,17,25,.98); box-shadow: 0 1vw 3vw rgba(0,0,0,.6); font-size: 1.05em; font-weight: 500; }
 #cat-dd.hidden { display: none; }

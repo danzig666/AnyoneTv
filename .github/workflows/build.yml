@@ -1,0 +1,35 @@
+name: Build
+
+# Builds the shareable .ipk (no personal data) and attaches it to the run as an artifact.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check syntax
+        run: |
+          for f in webos/app/app.js webos/app/i18n.js webos/service/core.cjs webos/service/service.js scripts/*.mjs; do
+            node --check "$f"
+          done
+      - name: Install the webOS CLI
+        run: npm install -g @webos-tools/cli@3.2.6
+      - name: Build the package
+        run: bash scripts/build-tv.sh --package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AnyoneTV-ipk
+          path: dist/*.ipk
+          if-no-files-found: error

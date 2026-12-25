@@ -139,7 +139,8 @@ var EN_PREFIX = [
   ['Nem sikerült kapcsolódni: ', 'Could not connect: '],
   ['Bejelentkezési hiba (', 'Sign-in error ('],
   ['Háttérszolgáltatás hiba: ', 'Background service error: '],
-  ['Időtúllépés: ', 'Timeout: ']
+  ['Időtúllépés: ', 'Timeout: '],
+  ['Megszakadt a kapcsolat: ', 'Connection lost: ']
 ];
 
 /** Translate; {0}, {1}… are replaced with the extra arguments. */

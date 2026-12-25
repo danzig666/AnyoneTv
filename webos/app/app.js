@@ -48,7 +48,7 @@ var timersStarted = false;
 var profileReturn = 'browse';
 var streamOn = false;     // is a stream running (or starting) – shown small in the list view
 var previewTimer = null;
-var resumeOnShow = false;
+var resumeOnShow = false, resumePos = 0;
 var detailOpen = false;
 var restartFocus = false;
 var videoFocus = false;   // the mini video is focused (with the description open)
@@ -319,13 +319,17 @@ function scheduleRecover(reason, minDelay) {
   toast(T('{0}. Újracsatlakozás {1} mp múlva…', T(reason || 'Megszakadt az adás'), d), true, Math.min(d, 8) * 1000);
   recoverTimer = setTimeout(doRecover, d * 1000);
 }
+/** startStream options that continue the current catch-up programme at pos (seconds from its start). */
+function cuOpts(pos) {
+  return { url: catchupUrl(channels[cur], cu.prog), seek: CU_GUARD_START + pos, seekEpoch: cu.prog.start + pos, keepCu: true };
+}
 function doRecover() {
   recoverTimer = null;
   if (!streamOn || cur < 0) return;
   if (!navigator.onLine) { scheduleRecover('Nincs internetkapcsolat'); return; }
   if (recoverTry === 1 && player && player.retryStreaming && player.retryStreaming()) { stallSince = 0; return; }
   var opts = {};
-  if (cu) { var cp = cuPos(); opts = { url: catchupUrl(channels[cur], cu.prog), seek: CU_GUARD_START + (cp ? cp.pos : 0), seekEpoch: cu.prog.start + (cp ? cp.pos : 0), keepCu: true }; }
+  if (cu) { var cp = cuPos(); opts = cuOpts(cp ? cp.pos : 0); }
   opts.recover = true;
   startStream(cur, opts);
 }
@@ -453,6 +457,7 @@ function startStream(i, opts) {
     if (mode === 'player') backToList();
     return Promise.resolve();
   }
+  clearTimeout(zapTimer); zapTimer = null;    // a pending zap must not start a second session
   hasPlayed = false;
   if (!opts.recover) { recoverTry = 0; clearTimeout(recoverTimer); recoverTimer = null; }
   if (typeof closeTracks === 'function') closeTracks();
@@ -514,7 +519,7 @@ function stopStream() {
   playToken++;
   streamOn = false;
   updatePip();
-  clearTimeout(zapTimer);
+  clearTimeout(zapTimer); zapTimer = null;
   clearTimeout(previewTimer);
   show('spinner', false);
   if (player) player.unload();
@@ -598,13 +603,14 @@ function zap(delta) {
 function zapTo(idx) {
   tlTarget = null;
   clearTimeout(tlTimer);
+  cu = null;               // catch-up belongs to the previous channel
   cur = idx;
   playToken++;
   if (player) player.unload();
   show('spinner', true);
   renderOverlay();
   clearTimeout(zapTimer);
-  zapTimer = setTimeout(function () { startStream(cur); }, ZAP_DELAY);
+  zapTimer = setTimeout(function () { zapTimer = null; startStream(cur); }, ZAP_DELAY);
 }
 
 function togglePause() {
@@ -828,6 +834,7 @@ function openSide() {
   armSide();
 }
 function closeSide() { csOpen = false; clearTimeout(csTimer); if ($('chside')) show('chside', false); }
+/** Builds the side list (on opening); moving in it only changes the focus, see focusSide(). */
 function renderSide() {
   var v = zapView(), box = $('cs-items');
   box.innerHTML = '';
@@ -844,12 +851,18 @@ function renderSide() {
     r.onclick = function () { csIdx = i; sidePick(); };
     r.onmouseenter = function () {
       if (!pointerMoved()) return;
-      csIdx = i; armSide();
-      Array.prototype.forEach.call(box.children, function (x, j) { x.classList.toggle('focus', j === i); });
+      csIdx = i; armSide(); markSide();
     };
     box.appendChild(r);
   });
-  var f = box.children[csIdx];
+  focusSide();
+}
+function markSide() {
+  Array.prototype.forEach.call($('cs-items').children, function (x, j) { x.classList.toggle('focus', j === csIdx); });
+}
+function focusSide() {
+  markSide();
+  var box = $('cs-items'), f = box.children[csIdx];
   if (f) box.scrollTop = f.offsetTop - box.clientHeight / 2 + f.offsetHeight / 2;
 }
 function sidePick() {
@@ -864,7 +877,7 @@ function sideKey(k, isBack) {
   else if (k === KEY.DOWN) csIdx = (csIdx + 1) % n;
   else if (k === KEY.OK) { sidePick(); return; }
   else return;
-  renderSide(); armSide();
+  focusSide(); armSide();
 }
 
 // ---------- audio and subtitle tracks ----------
@@ -1183,7 +1196,6 @@ function renderList() {
   var v = view();
   ROWS = rowsVisible();
   var box = $('l-items');
-  box.innerHTML = '';
   if (!v.length) {
     box.innerHTML = '<div class="empty"></div>';
     box.firstChild.textContent = T('Még nincs kedvenc csatornád.');
@@ -1197,44 +1209,52 @@ function renderList() {
   // when selected with the pointer (Magic Remote) do not scroll: the row stays under the pointer
   if (keepStart && listStart != null && p >= listStart && p < listStart + rowsHere) start = listStart;
   keepStart = false; listStart = start;
+  // rows are kept and reused: only the ones entering / leaving the window touch the DOM, so logos do not reload (no flicker)
+  var favs = getFavs(), want = [];
   for (var j = start; j < Math.min(v.length, start + rowsHere); j++) {
-    var i = v[j];
-    if (labels && (j === start || labels[j] !== labels[j - 1])) {
-      var hd = document.createElement('div');
-      hd.className = 'cat-head';
-      hd.textContent = T(labels[j]) + (j === start && j > 0 && labels[j] === labels[j - 1] ? T(' (folyt.)') : '');
-      box.appendChild(hd);
-    }
-    var ch = channels[i];
-    var nn = nowNext(ch);
-    var fav = isFav(ch);
-    var row = document.createElement('div');
-    row.setAttribute('data-idx', i);
-    row.className = 'row' + (j === sel ? ' sel' : '') + (j === sel && heartFocus ? ' heartfocus' : '') + (j === sel && restartFocus ? ' restartfocus' : '') + (j === sel && detailOpen ? ' detailfocus' : '') + (i === cur ? ' playing' : '');
-    row.innerHTML = '<span class="num"></span><img alt=""><div class="txt"><div class="nm"></div><div class="pg"></div><div class="bar"><div></div></div></div><span class="heart"></span>';
-    setLogo(row.querySelector('img'), ch.logo);
-    row.querySelector('.num').textContent = chNum(ch);
-    row.querySelector('.nm').textContent = ch.name;
-    row.querySelector('.pg').textContent = nn.now ? hhmm(nn.now.start) + '  ' + nn.now.title : '';
-    row.querySelector('.bar > div').style.width = progress(nn.now) + '%';
-    var heart = row.querySelector('.heart');
-    heart.textContent = fav ? '♥' : '♡';
-    heart.className = 'heart' + (fav ? ' on' : '');
-    (function (pos, idx, c) {
-      heart.onclick = function (ev) { ev.stopPropagation(); sel = pos; toggleFav(c); fixSel(); renderList(); };
-      row.onclick = function () { sel = pos; openPlayer(idx); };
-      row.onmouseenter = function () {
-        if (!pointerMoved() || (sel === pos && !heartFocus) || detailOpen) return;
-        sel = pos; heartFocus = restartFocus = videoFocus = false; ddOpen = false;
-        keepStart = true; renderList(); schedulePreview();
-      };
-    })(j, i, ch);
-    box.appendChild(row);
+    var row = rowCache[v[j]] || (rowCache[v[j]] = makeRow(v[j]));
+    updateRow(row, j, favs);
+    want.push(row);
   }
+  Array.prototype.slice.call(box.childNodes).forEach(function (el) { if (want.indexOf(el) < 0) box.removeChild(el); });
+  want.forEach(function (el, n) { if (box.childNodes[n] !== el) box.insertBefore(el, box.childNodes[n] || null); });
   // the top of the right panel is aligned with the first list row
-  var firstRow = box.querySelector('.row');
-  document.documentElement.style.setProperty('--list-top', (firstRow || box).getBoundingClientRect().top + 'px');
+  var top = want[0].getBoundingClientRect().top + 'px';
+  if (top !== listTop) { listTop = top; document.documentElement.style.setProperty('--list-top', top); }
   renderDetail();
+}
+
+var rowCache = {};    // channel index -> row element; emptied when the channel list is loaded
+var listTop = null;
+function makeRow(i) {
+  var row = document.createElement('div');
+  row.setAttribute('data-idx', i);
+  row.innerHTML = '<span class="num"></span><img alt=""><div class="txt"><div class="nm"></div><div class="pg"></div><div class="bar"><div></div></div></div><span class="heart"></span>';
+  row.querySelector('.num').textContent = chNum(channels[i]);
+  row.querySelector('.nm').textContent = channels[i].name;
+  // row._pos is the row's current position in the view (updated on every render)
+  row.querySelector('.heart').onclick = function (ev) { ev.stopPropagation(); sel = row._pos; toggleFav(channels[i]); fixSel(); renderList(); };
+  row.onclick = function () { sel = row._pos; openPlayer(i); };
+  row.onmouseenter = function () {
+    if (!pointerMoved() || (sel === row._pos && !heartFocus) || detailOpen) return;
+    sel = row._pos; heartFocus = restartFocus = videoFocus = false; ddOpen = false;
+    keepStart = true; renderList(); schedulePreview();
+  };
+  return row;
+}
+function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+function updateRow(row, pos, favs) {
+  var i = +row.getAttribute('data-idx'), ch = channels[i], nn = nowNext(ch), on = pos === sel;
+  var fav = favs.indexOf(ch.drmId) >= 0, heart = row.querySelector('.heart'), img = row.querySelector('img');
+  row._pos = pos;
+  row.className = 'row' + (on ? ' sel' : '') + (on && heartFocus ? ' heartfocus' : '') + (on && restartFocus ? ' restartfocus' : '') + (on && detailOpen ? ' detailfocus' : '') + (i === cur ? ' playing' : '');
+  // a logo that failed to load is tried again when its row comes back into view
+  if (!row.parentNode && img.style.visibility === 'hidden') img.removeAttribute('src');
+  setLogo(img, ch.logo);
+  setText(row.querySelector('.pg'), nn.now ? hhmm(nn.now.start) + '  ' + nn.now.title : '');
+  row.querySelector('.bar > div').style.width = progress(nn.now) + '%';
+  setText(heart, fav ? '♥' : '♡');
+  heart.className = 'heart' + (fav ? ' on' : '');
 }
 
 /** Timed refresh: only updates text and progress bars in the existing rows (no flicker). */
@@ -1261,8 +1281,7 @@ function fixSel() {
 function renderDetail() {
   var v = view();
   var ch = sel >= 0 ? channels[v[sel]] : null;
-  show('detail', !!ch);
-  if (!ch) return;
+  if (!ch) { show('detail', false); return; }
   var nn = nowNext(ch);
   setLogo($('d-logo'), ch.logo);
   $('d-name').textContent = ch.name + (isFav(ch) ? '  ♥' : '');
@@ -1504,7 +1523,7 @@ function kidsMode() {
   for (var i = 0; i < profileList.length; i++) if (profileList[i].id === profileId && profileList[i].child && !profileList[i].local) return true;
   return false;
 }
-function isKidsChannel(c) { return (c.genres || []).some(function (g) { return plain(g) === KIDS_CATEGORY; }); }
+function isKidsChannel(c) { return catsOf(c).some(function (g) { return plain(g) === KIDS_CATEGORY; }); }
 function progAllowed(p) { return !kidsMode() || !(p && p.rating && p.rating.age >= KIDS_MAX_AGE); }
 function kidsPin() { try { return localStorage.getItem('kidsPin') || ''; } catch (e) { return ''; } }
 // a running programme that is not for children: stop and go back to the list
@@ -1616,8 +1635,13 @@ function digit(d) {
     var n = parseInt(numBuf, 10);
     numBuf = '';
     show('numinput', false);
+    if (mode !== 'browse' && mode !== 'player') return;   // another screen was opened meanwhile
     for (var i = 0; i < channels.length; i++) if (channels[i].num === n) {
-      if (mode === 'player') { cur = i; stopStream(); startStream(i); showOverlay('play'); }
+      if (mode === 'player') {
+        tlTarget = null; clearTimeout(tlTimer);
+        if (i !== cur || cu || !streamOn) { cur = i; startStream(i); }   // /api/play closes the previous session itself
+        showOverlay('play');
+      }
       else openPlayer(i);
       return;
     }
@@ -1639,7 +1663,9 @@ function setFocus(rootId, i) {
 function visibleFocusables(rootId) { return focusables(rootId).filter(function (el) { return el.style.display !== 'none'; }); }
 
 function hideAllScreens() {
-  ['list', 'detail', 'ov', 'login', 'profile', 'profiles', 'loading', 'spinner'].forEach(function (id) { show(id, false); });
+  closeSide(); closeTracks();
+  pin = null; ddOpen = false;
+  ['list', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner'].forEach(function (id) { show(id, false); });
 }
 
 function showLogin(msg) {
@@ -1821,7 +1847,10 @@ function closeProfile() {
   renderList();
 }
 function logout() {
-  if (kidsMode() && kidsPin()) return kidsGate(true, function () { setKidsLocal(false); logout(); });
+  kidsGate(true, doLogout);            // out of a kids profile: PIN
+}
+function doLogout() {
+  setKidsLocal(false);
   stopStream();
   postJson('/api/logout').catch(function () {}).then(function () {
     channels = [];
@@ -1854,11 +1883,13 @@ function loadProfiles() {
 }
 
 var PP_COLORS = ['#00a4b2', '#3b6fd8', '#d8873b', '#8a4fd8', '#2fa36b'];
+/** The Kids profile's name follows the UI language. */
+function profLabel(p) { return p.local ? T('Gyerek') : p.name; }
 /** The active profile as shown in the header: initial + colour as in the picker, and the name. */
 function activeProfile() {
   for (var i = 0; i < profileList.length; i++) {
     var p = profileList[i];
-    if (kidsLocal() ? p.local : (p.id === profileId && !p.local)) return { name: p.name, color: PP_COLORS[i % PP_COLORS.length] };
+    if (kidsLocal() ? p.local : (p.id === profileId && !p.local)) return { name: profLabel(p), color: PP_COLORS[i % PP_COLORS.length] };
   }
   return { name: profileName || T('Profil'), color: PP_COLORS[0] };
 }
@@ -1877,9 +1908,9 @@ function showProfiles() {
     var el = document.createElement('div');
     el.className = 'pp';
     el.innerHTML = '<div class="av"></div><div class="nm"></div><div class="tag2"></div>';
-    el.querySelector('.av').textContent = (p.name || '?').charAt(0).toUpperCase();
+    el.querySelector('.av').textContent = (profLabel(p) || '?').charAt(0).toUpperCase();
     el.querySelector('.av').style.background = PP_COLORS[i % PP_COLORS.length];
-    el.querySelector('.nm').textContent = p.name;
+    el.querySelector('.nm').textContent = profLabel(p);
     el.querySelector('.tag2').textContent = p.local ? T('Csak ezen a TV-n') : p.child ? T('Gyerek') : (p.pin ? T('PIN védett') : '');
     el.onclick = function () { ppIdx = i; chooseProfile(); };
     box.appendChild(el);
@@ -1919,7 +1950,8 @@ function afterLogin() {
     if (kidsLocal()) startApp();                       // closed in the kids profile: start there
     else if (l.length > 1 && !profileId) showProfiles();
     else {
-      if (l.length === 1 && !profileName) profileName = l[0].name;
+      var own = l.filter(function (p) { return !p.local; });   // the TV-only Kids profile is always in the list
+      if (own.length === 1 && !profileName) profileName = own[0].name;
       startApp();
     }
   });
@@ -1990,9 +2022,19 @@ document.addEventListener('keydown', function (e) {
 
 // Stop the stream when the app goes to the background (the provider limits concurrent DRM sessions)
 document.addEventListener('visibilitychange', function () {
-  if (mode !== 'player' && mode !== 'browse') return;
-  if (document.hidden) { if (streamOn) { stopStream(); resumeOnShow = true; } }
-  else if (resumeOnShow) { resumeOnShow = false; startStream(cur); if (mode === 'player') showOverlay('play'); }
+  if (document.hidden) {
+    clearTimeout(previewTimer);
+    if (!streamOn && !zapTimer) return;
+    var cp = cuPos();
+    resumePos = cp ? cp.pos : 0;
+    stopStream();                       // also with the Profile / Settings panel open: the preview runs behind it
+    resumeOnShow = true;
+  } else if (resumeOnShow) {
+    resumeOnShow = false;
+    if (cur < 0 || ['player', 'browse', 'profile', 'settings'].indexOf(mode) < 0) return;
+    startStream(cur, cu ? cuOpts(resumePos) : null);
+    if (mode === 'player') showOverlay('play');
+  }
 });
 window.addEventListener('pagehide', beaconStop);
 
@@ -2035,6 +2077,7 @@ function startApp() {
   return api('/api/channels').then(function (list) {
     channels = kidsMode() ? list.filter(isKidsChannel) : list;
     normalizeNumbers();
+    catCache = null; rowCache = {}; $('l-items').innerHTML = '';
     document.documentElement.classList.toggle('kids', kidsMode());   // on <html>: body.className is rewritten often
     if (kidsMode()) { catFilter = null; tab = 'all'; }
     show('loading', false);
