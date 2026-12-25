@@ -118,7 +118,8 @@ A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) 
 | Vissza | Fel a napokhoz, majd kilépés; műsornézésből vissza a műsorújságba |
 
 A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt: profilváltás, beállítások
-(nyelv, minőség minden csatornára: Automatikus / Legjobb / Jó / Gyenge, feliratméret és -háttér), kijelentkezés és kilépés az appból.
+(nyelv, minőség minden csatornára: Automatikus / Legjobb / Jó / Gyenge, feliratméret és -háttér, induláskor teljes képernyő,
+gyerekprofil PIN-kód), kijelentkezés és kilépés az appból.
 
 ## Gyerekprofil
 

@@ -16,6 +16,7 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 - TV guide, 7 days back and 10 days ahead: starts a running programme live, or a past one from the beginning
 - Optional: opens the last watched channel full screen at start (Settings, off by default)
 - Catch-up and seeking where One TV allows it (about 7 days back), with the timeline or the ⏪ / ⏩ keys
+- If One TV briefly refuses new streams after many channel changes, the app says why, counts down and tries again by itself
 - Favourites, category filter, profile selection ("Who's watching?") and a PIN-protected Kids profile
 - Channel switching with CH+ / CH−, number keys or a side channel list (◀); small preview while browsing
 - Hungarian subtitles on/off, adjustable subtitle size and background
@@ -117,7 +118,8 @@ The **TV guide** opens from the tab row, or with the Guide or green key of the r
 | Back | Up to the days, then close; while watching, back to the guide |
 
 The profile button (picture and name of the active profile) at the right end of the tab row opens the **Profile** menu: profile switch, settings
-(language, quality for all channels: Automatic / Best / Good / Low, subtitle size and background), sign out and exit.
+(language, quality for all channels: Automatic / Best / Good / Low, subtitle size and background, full screen at start,
+Kids profile PIN), sign out and exit.
 
 ## Kids profile
 
