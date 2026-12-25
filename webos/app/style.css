@@ -349,7 +349,8 @@ body.browse #detail, body.browse.pip #detail, body.cattab.browse #detail, body.c
 
 /* All channels: category filter dropdown */
 #tab-all { position: relative; display: inline-flex; align-items: center; gap: .4em; }
-#tab-all .caret { font-size: .75em; opacity: .8; }
+/* drawn, not a character: LG's TV fonts have no small down triangle */
+#tab-all .caret { width: .5em; height: .3em; fill: currentColor; opacity: .8; }
 #cat-dd { position: absolute; top: calc(100% + .6vw); left: 0; z-index: 30; min-width: 22vw; max-height: 34vw; overflow-y: auto;
   padding: .6vw 0; border-radius: .9vw; background: rgba(14,17,25,.98); box-shadow: 0 1vw 3vw rgba(0,0,0,.6); font-size: 1.05em; font-weight: 500; }
 #cat-dd.hidden { display: none; }
@@ -448,6 +449,7 @@ body.browse #detail { left: 48vw; width: 47vw; }
 #settings .s-legal { margin-top: 1.4vw; font-size: .6em; line-height: 1.4; color: #6f7a90; text-align: center; }
 
 #login .lg-about { font-size: .62em; line-height: 1.45; color: #8a95ab; margin: -.2em 0 1em; }
+#login #lg-newdev { color: #ffc46b; }
 
 /* error messages always appear at the top of the screen, regardless of scrolling */
 #toast { position: fixed !important; top: 2vw; z-index: 200; }
@@ -532,3 +534,115 @@ html.kids .d-hint { visibility: hidden; }
 #tb-av { width: 2.8vw; height: 2.8vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4vw; font-weight: 800; color: #fff; }
 #tb-name { max-width: 14vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #topbar #l-profile.focus #tb-av { box-shadow: 0 0 0 .22vw #fff; }
+
+/* ===== TV guide ===== */
+#tab-guide.tab { white-space: nowrap; }
+html.kids .l-head #tab-guide { display: inline-block !important; }
+#guide { position: absolute; inset: 0; padding: 1.6vw 2vw 0; }
+#guide::before { content: ""; position: absolute; inset: 0; background: #000; z-index: -1; }
+body.guide { background: #000; }
+body.guide #video { visibility: hidden; }
+body.guide.gpip #video { visibility: visible; left: auto; right: 2vw; top: 1.6vw; bottom: auto; width: 26vw; height: 14.63vw; border-radius: 1vw; background: #111; }
+body.guide.gpip #guide::before { display: none; }
+body.guide video::cue { visibility: hidden; }
+#g-pip { display: none; position: absolute; right: 2vw; top: 1.6vw; width: 26vw; height: 14.63vw; cursor: pointer; }
+body.gpip #g-pip { display: block; }
+
+.g-info { position: relative; height: 15.4vw; overflow: hidden; }
+body.gpip .g-info { margin-right: 28vw; }
+.g-head { display: flex; align-items: center; gap: .8vw; color: #c9d1e2; font-weight: 600; height: 2.6vw; }
+#g-logo { width: 2.6vw; height: 2.6vw; object-fit: contain; }
+#g-title { font-size: 2.3vw; font-weight: 700; line-height: 1.25; margin-top: .4vw; min-height: 2.9vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#g-meta, #gm-meta { display: flex; align-items: center; gap: .9vw; margin-top: .4vw; min-height: 1.8vw; font-size: 1.2vw; color: #9aa6bd; white-space: nowrap; overflow: hidden; }
+.g-when { color: #eef1f7; font-weight: 600; }
+.g-bits { overflow: hidden; text-overflow: ellipsis; }
+.g-badge { font-size: .95vw; font-weight: 800; letter-spacing: .06em; padding: .15vw .6vw; border-radius: .4vw; background: rgba(0,164,178,.3); color: #7fe9f3; }
+.g-badge.live { background: #d8303f; color: #fff; }
+#g-meta .age, #gm-meta .age { border: .12vw solid #c9d1e2; color: #fff; border-radius: .4vw; padding: 0 .4vw; font-weight: 700; }
+#g-desc { margin-top: .5vw; font-size: 1.25vw; line-height: 1.4; color: #b8c0d0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#g-hint { position: absolute; left: 0; bottom: .3vw; font-size: 1.05vw; color: #7d8799; }
+
+.g-strip { position: relative; display: flex; align-items: center; gap: .6vw; height: 3.4vw; margin-top: .8vw; }
+#g-fixed { flex: none; display: flex; gap: .6vw; padding-right: .8vw; border-right: .12vw solid rgba(255,255,255,.15); }
+#g-days { position: relative; flex: 1; min-width: 0; display: flex; gap: .4vw; overflow: hidden; padding: .3vw 0; }
+.g-chip { flex: none; padding: .45vw 1.1vw; border-radius: 2vw; font-size: 1.15vw; font-weight: 600; color: #aab3c5; background: rgba(255,255,255,.07); white-space: nowrap; cursor: pointer; }
+.g-chip.on { background: rgba(0,164,178,.35); color: #fff; }
+.g-chip.focus { background: #00a4b2; color: #fff; box-shadow: inset 0 0 0 .18vw #fff; }
+#g-close { flex: none; width: 2.6vw; height: 2.6vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.07); color: #aab3c5; cursor: pointer; }
+#g-close svg { width: 55%; height: 55%; }
+#g-close:hover { background: #00a4b2; color: #fff; }
+
+.g-timerow { position: relative; display: flex; align-items: center; height: 2.4vw; font-variant-numeric: tabular-nums; }
+.g-corner { flex: none; width: 16vw; display: flex; align-items: center; justify-content: space-between; padding-right: .8vw; }
+#g-clock { font-size: 1.4vw; font-weight: 700; color: #ff6b78; padding-left: .3vw; }
+#g-times { flex: 1; display: flex; }
+#g-times span { flex: 1; font-size: 1.1vw; font-weight: 600; color: #9aa6bd; }
+#g-prev, #g-next { width: 2vw; height: 2vw; color: #9aa6bd; cursor: pointer; }
+#g-prev svg, #g-next svg { width: 100%; height: 100%; display: block; }
+#g-prev:hover, #g-next:hover { color: #fff; }
+#g-next { position: absolute; right: 0; }
+
+.g-body { position: relative; height: 31.5vw; overflow: hidden; }
+.g-row { display: flex; height: 4.5vw; padding: .15vw 0; }
+.g-ch { flex: none; width: 16vw; display: flex; align-items: center; gap: .7vw; padding: 0 .8vw 0 .3vw; border-radius: .6vw; cursor: pointer; position: relative; }
+.g-ch .num { flex: none; width: 2.1vw; text-align: right; font-size: 1.1vw; font-weight: 700; color: #8f9bb3; }
+.g-ch img { flex: none; width: 3vw; height: 3vw; object-fit: contain; background: rgba(255,255,255,.06); border-radius: .5vw; }
+.g-ch .nm { font-size: 1.15vw; font-weight: 600; line-height: 1.2; color: #c9d1e2; max-height: 2.4em; overflow: hidden; overflow-wrap: anywhere; }
+.g-row.focus .nm, .g-row.focus .num { color: #fff; }
+.g-row.playing .nm, .g-row.playing .num { color: #00d3e3; }
+.g-cells { position: relative; flex: 1; min-width: 0; }
+.g-cell { position: absolute; top: 0; bottom: 0; padding: .55vw .8vw; border-radius: .6vw; background: #1b2130; background-clip: padding-box; border-right: .2vw solid transparent;
+  overflow: hidden; cursor: pointer; white-space: nowrap; }
+.g-t { font-size: 1.25vw; font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; color: #e3e8f2; }
+.g-t svg { width: 1.1vw; height: 1.1vw; fill: #00c2d2; vertical-align: -.12vw; margin-right: .4vw; }
+.g-h { font-size: .95vw; color: #8f9bb3; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.g-cell.live { background-color: #2a3650; }
+.g-cell.past { background-color: #11151f; }
+.g-cell.past .g-t { color: #a3adc0; }
+.g-cell.past.no .g-t, .g-cell.past.no .g-h { color: #667086; }
+.g-cell.filler { background-color: #0b0e15; }
+.g-cell.filler .g-t { color: #566077; font-weight: 400; }
+.g-cell.blocked .g-t { color: #667086; }
+.g-cell.cutl { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.g-cell.cutr { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.g-cell.small { padding: .55vw .5vw; }
+.g-cell.tiny { padding: 0; }
+.g-cell.tiny > div { display: none; }
+.g-cell.at { box-shadow: inset 0 0 0 .15vw rgba(0,164,178,.8); }
+.g-cell.on { background-color: #00a4b2; box-shadow: inset 0 0 0 .2vw #fff; }
+.g-cell.on .g-t, .g-cell.on .g-h { color: #fff; }
+.g-cell.on .g-t svg { fill: #fff; }
+.g-over { position: absolute; left: 16vw; right: 0; top: 0; bottom: 0; pointer-events: none; }
+#g-now { position: absolute; top: 0; bottom: 0; width: .16vw; background: #ff4a5a; }
+
+#g-more { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(5,7,12,.8); }
+#g-more .card { width: 62vw; max-height: 48vw; gap: .8vw; }
+#gm-ch { color: #00c2d2; font-weight: 700; }
+#gm-title { font-size: 2.4vw; font-weight: 700; line-height: 1.25; }
+#gm-desc { font-size: 1.4vw; line-height: 1.5; color: #c9d1e2; overflow: hidden; }
+.gm-hint { font-size: 1.05vw; color: #7d8799; margin-top: .6vw; }
+
+/* why a channel does not start: on the place of the picture */
+#notice { position: fixed; z-index: 4; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+#notice.hidden { display: none; }
+.nt-box { max-width: 52vw; padding: 2vw 2.6vw; border-radius: 1vw; background: rgba(13,16,22,.92); color: #cfd6e2; font-size: 1.35vw; line-height: 1.4; }
+#nt-title { font-size: 1.9vw; font-weight: 600; color: #fff; margin-bottom: .6vw; }
+#nt-time { font-size: 1.7vw; font-weight: 600; color: #00c2d2; margin-top: 1vw; }
+#nt-time:empty, #nt-code:empty { display: none; }
+#nt-code { font-size: 1vw; color: #8a93a3; margin-top: 1vw; }
+#notice.small .nt-box { max-width: none; padding: .8vw 1.2vw; background: none; font-size: .95vw; }
+#notice.small #nt-title { font-size: 1.2vw; margin-bottom: .3vw; }
+#notice.small #nt-time { font-size: 1.2vw; margin-top: .5vw; }
+
+/* three tabs must fit in one line */
+body.browse .l-head { padding-right: 0; }
+.l-head .tab { white-space: nowrap; flex: none; }
+#tab-all-name { max-width: 14vw; overflow: hidden; text-overflow: ellipsis; }
+
+/* settings: checkbox (drawn, LG's fonts may lack the characters) */
+.s-check { display: flex; align-items: center; align-self: flex-start; margin: 1.1vw 0 0 -.6vw; padding: .4vw .9vw .4vw .6vw; border-radius: .8vw; font-size: .75em; color: #cfd6e2; cursor: pointer; }
+.s-check i { flex: none; width: 1.5vw; height: 1.5vw; margin-right: .8vw; border: .15vw solid #7d8799; border-radius: .35vw; }
+.s-check svg { display: block; width: 100%; height: 100%; visibility: hidden; }
+.s-check.on i { background: #00a4b2; border-color: #00a4b2; color: #fff; }
+.s-check.on svg { visibility: visible; }
+.s-check.focus { background: rgba(0,164,178,.28); color: #fff; box-shadow: 0 0 0 .2vw #00a4b2; }

@@ -12,8 +12,11 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 
 ## Mit tud
 
-- Élő adás az előfizetésed összes csatornáján, csatornalogókkal és műsorújsággal (most / következő, leírás)
+- Élő adás az előfizetésed összes csatornáján, csatornalogókkal és műsoradatokkal (most / következő, leírás)
+- Műsorújság 7 napra vissza és 10 napra előre: a futó műsort élőben, a visszanézhetőt az elejétől indítja
+- Kérésre induláskor teljes képernyőn nyitja meg az utoljára nézett csatornát (Beállítások, alapból kikapcsolva)
 - Visszanézés és tekerés, ahol a OneTV engedi (kb. 7 napra visszamenőleg), az idősávon vagy a ⏪ / ⏩ gombokkal
+- Ha a OneTV a sok csatornaváltás miatt átmenetileg nem indít új adást, az app kiírja az okát, visszaszámol, majd magától újrapróbálja
 - Kedvencek, kategóriaszűrő, profilválasztás („Ki nézi?”) és PIN-kóddal védett gyerekprofil
 - Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); kis előnézet a listában
 - Magyar felirat be/ki, állítható feliratméret és -háttér
@@ -96,10 +99,23 @@ Rootolt tévén (Homebrew Channel) nincs ilyen korlát.
 | ⏪ / ⏩ | – | Tekerés vissza / előre |
 | CH+ / CH− | – | Következő / előző csatorna |
 | Vissza | Fel a fülekre, majd a profil gombra, majd kilépés | Vissza a listára |
+| Sárga | Összes csatorna / kedvencek | |
 
 A vezérlőkben ▲ gombbal érsz az idősávra, ott ◀ / ▶ gombbal tekerhetsz (visszanézhető csatornákon); a ⏪ / ⏩
 gomb ugyanezt teszi közvetlenül. Az utolsó egy percen belül azonnal ugrik, régebbre a műsort az elejétől tölti be.
 Az **ÉLŐ ▸▸** gomb visszavisz az élő adásba.
+
+A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) vagy zöld gombjával nyílik; a Guide gomb újabb megnyomása bezárja:
+
+| Gomb | Műsorújság |
+|---|---|
+| ◀ / ▶ | Előző / következő műsor |
+| ▲ / ▼, CH+ / CH− | Csatorna, illetve oldalanként |
+| OK | Futó műsor: élőben · visszanézhető (↺): az elejétől · későbbi: leírás |
+| ⏪ / ⏩ | Előző / következő nap |
+| 0–9 | Ugrás a csatornaszámra |
+| Zöld / sárga | Vissza a jelenhez / csak a kedvencek |
+| Vissza | Fel a napokhoz, majd kilépés; műsornézésből vissza a műsorújságba |
 
 A fülek sorának jobb végén lévő profil gomb (az aktív profil képe és neve) nyitja a **Profil** menüt: profilváltás, beállítások
 (nyelv, minőség, feliratméret és -háttér) és kijelentkezés.

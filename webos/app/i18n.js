@@ -17,6 +17,29 @@ var EN = {
   '♥ Kedvencek': '♥ Favourites',
   'Kategóriák': 'Categories',
   'Egyéb': 'Other',
+  // TV guide
+  'A OneTV most nem indít új csatornát': 'OneTV is not starting new channels right now',
+  'A OneTV nem engedi elindítani ezt a csatornát': 'OneTV does not allow this channel to start',
+  'Rövid idő alatt túl sok csatornaváltás történt. Ez a szolgáltató korlátja.': 'There were too many channel changes in a short time. This is a limit of the provider.',
+  'Próbáld meg később, vagy válassz másik csatornát.': 'Try again later or choose another channel.',
+  'Újrapróbálás: ': 'Trying again in ',
+  'Hibakód: ': 'Error code: ',
+  'Műsorújság': 'TV guide',
+  'Most': 'Now',
+  'Ma': 'Today',
+  'Tegnap': 'Yesterday',
+  'Holnap': 'Tomorrow',
+  'VISSZANÉZHETŐ': 'REPLAY AVAILABLE',
+  '{0} perc': '{0} min',
+  'még {0} perc': '{0} min left',
+  'nézés élőben': 'watch live',
+  'visszanézés az elejétől': 'watch from the start',
+  'részletek': 'details',
+  '◀ ▶ ▲ ▼ mozgás · Vissza: napok': '◀ ▶ ▲ ▼ move · Back: days',
+  '◀ ▶ nap · OK / ▼: műsorok · Vissza: kilépés a műsorújságból': '◀ ▶ day · OK / ▼: programmes · Back: close the guide',
+  'Nem sikerült betölteni': 'Could not be loaded',
+  'Ehhez a műsorhoz nincs leírás.': 'This programme has no description.',
+  'OK / Vissza: bezárás': 'OK / Back: close',
   'Csatornák': 'Channels',
   ' (folyt.)': ' (cont.)',
   'MOST': 'NOW',
@@ -54,6 +77,8 @@ var EN = {
   // login
   'Jelentkezz be a OneTV fiókoddal': 'Sign in with your OneTV account',
   'Nem hivatalos alkalmazás OneTV-előfizetőknek': 'Unofficial app for OneTV subscribers',
+  'Ezen a tévén nincs mentett eszközazonosító: a bejelentkezés új eszközhelyet foglal a OneTV-fiókodban.':
+    'No device ID is saved on this TV: signing in takes a new device slot of your OneTV account.',
   'E-mail cím': 'E-mail address',
   'Jelszó': 'Password',
   'Bejelentkezés': 'Sign in',
@@ -88,6 +113,7 @@ var EN = {
   'Elfelejtett PIN: add meg a OneTV jelszavad': 'Forgot the PIN: enter your One TV password',
   'Ellenőrzés…': 'Checking…',
   'Hibás jelszó': 'Wrong password',
+  'Induláskor teljes képernyőn nyissa meg az utolsó csatornát': 'Open the last channel full screen at start',
   'Gyerekprofil PIN-kód': 'Kids profile PIN',
   'Nincs beállítva': 'Not set',
   'Visszaállítás': 'Reset',
@@ -121,15 +147,12 @@ var EN = {
   'Nincs internetkapcsolat': 'No internet connection',
   'Elakadt az adás': 'The stream stalled',
   'Megszakadt az internetkapcsolat': 'Internet connection lost',
-  'Túl sok újracsatlakozás': 'Too many reconnects',
   'Még nincs kapcsolat': 'Still no connection',
   'Ez a műsor nem nézhető vissza (a szolgáltató nem engedi).': 'This programme cannot be replayed (not allowed by the provider).',
-  'Túl sok csatornaváltás rövid idő alatt (a szolgáltató korlátja).\nVárj 1-2 percet, majd próbáld újra.':
-    'Too many channel changes in a short time (provider limit).\nWait 1-2 minutes, then try again.',
-  'Túl sok egyidejű DRM munkamenet (1007). Várj kb. 5 percet.': 'Too many simultaneous DRM sessions (1007). Wait about 5 minutes.',
   'Lejátszási hiba ': 'Playback error ',
   '\nA böngészőben nincs Widevine.': '\nWidevine is not available in this browser.',
   'Hiba: ': 'Error: ',
+  'A videólejátszó nem válaszol': 'The video player is not responding',
   'A háttérszolgáltatás nem válaszol': 'The background service is not responding',
   'A Shaka Player nem támogatott ezen az eszközön': 'Shaka Player is not supported on this device',
   'Nincs elérhető csatorna az előfizetésedben': 'No channels are available in your subscription'
@@ -139,7 +162,8 @@ var EN_PREFIX = [
   ['Nem sikerült kapcsolódni: ', 'Could not connect: '],
   ['Bejelentkezési hiba (', 'Sign-in error ('],
   ['Háttérszolgáltatás hiba: ', 'Background service error: '],
-  ['Időtúllépés: ', 'Timeout: ']
+  ['Időtúllépés: ', 'Timeout: '],
+  ['Megszakadt a kapcsolat: ', 'Connection lost: ']
 ];
 
 /** Translate; {0}, {1}… are replaced with the extra arguments. */

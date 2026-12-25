@@ -12,7 +12,9 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 
 ## Features
 
-- Live TV on all channels of your subscription, with channel logos and programme guide (now / next, description)
+- Live TV on all channels of your subscription, with channel logos and programme information (now / next, description)
+- TV guide, 7 days back and 10 days ahead: starts a running programme live, or a past one from the beginning
+- Optional: opens the last watched channel full screen at start (Settings, off by default)
 - Catch-up and seeking where One TV allows it (about 7 days back), with the timeline or the ⏪ / ⏩ keys
 - Favourites, category filter, profile selection ("Who's watching?") and a PIN-protected Kids profile
 - Channel switching with CH+ / CH−, number keys or a side channel list (◀); small preview while browsing
@@ -96,10 +98,23 @@ Rooted TVs (Homebrew Channel) have no such limit.
 | ⏪ / ⏩ | – | Seek back / forward |
 | CH+ / CH− | – | Next / previous channel |
 | Back | Up to the tabs, then the profile button, then exit | Back to the list |
+| Yellow | All channels / favourites | |
 
 In the controls, press ▲ to reach the timeline, then ◀ / ▶ to seek (on channels with catch-up); ⏪ / ⏩ do the same
 directly. Within the last minute the jump is instant, further back the programme is loaded from the start.
 **LIVE ▸▸** jumps back to the live broadcast.
+
+The **TV guide** opens from the tab row, or with the Guide or green key of the remote; pressing Guide again closes it:
+
+| Key | TV guide |
+|---|---|
+| ◀ / ▶ | Previous / next programme |
+| ▲ / ▼, CH+ / CH− | Channel, or a page of channels |
+| OK | Running: watch live · replayable (↺): from the start · later: description |
+| ⏪ / ⏩ | Previous / next day |
+| 0–9 | Jump to channel number |
+| Green / yellow | Back to now / favourites only |
+| Back | Up to the days, then close; while watching, back to the guide |
 
 The profile button (picture and name of the active profile) at the right end of the tab row opens the **Profile** menu: profile switch, settings
 (language, quality, subtitle size and background) and sign out.

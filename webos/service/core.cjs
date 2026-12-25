@@ -117,6 +117,7 @@ function rawRequestNode(method, url, opts) {
       res.on('data', function (c) { chunks.push(c); });
       res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
       res.on('error', reject);
+      res.on('aborted', function () { reject(new Error('Megszakadt a kapcsolat: ' + u.host)); }); // Node 12: no 'error' or 'end' here
     });
     req.setTimeout(opts.timeout || 20000, function () { req.destroy(new Error('Időtúllépés: ' + u.host)); });
     req.on('error', reject);
@@ -394,8 +395,9 @@ function createProxy(o) {
         if (sess !== st) { mergeSession(sess); persist(); }
         return state.accessToken;
       }, function (e) {
-        if (e.isApiError && (e.status === 401 || e.status === 403) && e.code !== 20007) {
+        if (e.isApiError && (e.status === 401 || e.status === 403) && e.code !== 20007 && !(e.body && e.body.html)) {
           // the stored password no longer works (e.g. it was changed): sign out
+          // (an HTML page is the firewall blocking the request, not an answer about the password: keep the login)
           log('login failed, signing out: ' + e.message);
           clearLogin();
           throw needLogin();
@@ -416,7 +418,7 @@ function createProxy(o) {
     if (e.code === 20007) return 'Elérted az eszközkorlátot. Törölj egy régi eszközt a OneTV fiókodban.';
     if (e.code === 20001 || e.code === 20002) return 'A OneTV fiók megszűnt vagy fel van függesztve.';
     if (e.code === 20004) return 'Ez az eszköz le van tiltva a OneTV fiókodban.';
-    if (e.status === 401 || e.status === 403 || e.status === 400) return 'Hibás e-mail cím vagy jelszó.';
+    if ((e.status === 401 || e.status === 403 || e.status === 400) && !(e.body && e.body.html)) return 'Hibás e-mail cím vagy jelszó.';
     return 'Bejelentkezési hiba (' + e.message + ')';
   }
   /** Sign in with new credentials: they are saved only on success. */
@@ -509,17 +511,24 @@ function createProxy(o) {
     }).then(function (r) { log('teardown ' + s.drmId + ': HTTP ' + r.status); }, function (e) { log('teardown hiba: ' + e.message); });
   }
 
-  function startPlayback(drmId) {
-    return teardown().then(token).then(function (at) { return api.getContentToken(at, drmId); }).then(function (ct) {
+  /** Marks an answer in which OneTV refuses the stream, so that the app can explain it: { limit, code }. */
+  function asRefusal(e) {
+    if (e.isApiError && e.status >= 400 && e.status < 500) {
+      var b = e.body || {};
+      e.refused = { limit: b.errorCode === 1007 || b.code === 1007 || e.status === 429, code: e.code != null ? String(e.code) : 'HTTP ' + e.status };
+    }
+    throw e;
+  }
+  var playId = null;   // id of the stream the app asked for last
+  function startPlayback(drmId, id) {
+    playId = id || null;
+    return teardown().then(token).then(function (at) { return api.getContentToken(at, drmId).catch(asRefusal); }).then(function (ct) {
       if (!ct || !ct.content_token) throw new Error('No content_token in the response');
       return api.setupDrmSession(ct.content_token).then(function (setup) {
         if (!setup || !setup.sessionToken) throw new Error('No sessionToken in the session setup response');
         drm = { contentToken: ct.content_token, sessionToken: setup.sessionToken, renewing: false, drmId: drmId };
         log('DRM session ready: ' + drmId);
-      }, function (e) {
-        if (e.body && e.body.errorCode === 1007) throw new Error('Túl sok egyidejű DRM munkamenet (1007). Várj kb. 5 percet.');
-        throw e;
-      });
+      }, asRefusal);
     });
   }
 
@@ -617,6 +626,7 @@ function createProxy(o) {
           r.on('end', function () { o.onManifest(Buffer.concat(chunks)); });
         }
         r.on('error', function () { res.destroy(); });
+        r.on('aborted', function () { res.destroy(); }); // Node 12: a cut download would hang the player's request
         r.pipe(res);
       });
       up.on('error', function (e) {
@@ -654,7 +664,7 @@ function createProxy(o) {
     var path = new URL(req.url, 'http://x').pathname;
     var fail = function (e) {
       if (!e.needLogin && path !== '/api/login') log('HIBA ' + path + ': ' + e.message);
-      if (!res.headersSent) json(res, e.status === 401 || e.status === 400 ? e.status : 500, { error: e.message, needLogin: !!e.needLogin });
+      if (!res.headersSent) json(res, e.status === 401 || e.status === 400 ? e.status : 500, { error: e.message, needLogin: !!e.needLogin, refused: e.refused });
     };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' });
@@ -666,7 +676,7 @@ function createProxy(o) {
       if (req.method === 'GET' && path === '/api/ping') return json(res, 200, { ok: true, device: DEVICE.nagra_device_type });
       if (req.method === 'GET' && path === '/api/status')
         return getState().then(function (st) {
-          json(res, 200, { loggedIn: !!(st.user && st.pass), user: st.user || null, profileId: st.profileId || null, profileName: st.profileName || null });
+          json(res, 200, { loggedIn: !!(st.user && st.pass), user: st.user || null, profileId: st.profileId || null, profileName: st.profileName || null, newDevice: !st.deviceId });
         });
       if (req.method === 'GET' && path === '/api/profiles')
         return listProfiles().then(function (l) { json(res, 200, l); });
@@ -684,14 +694,25 @@ function createProxy(o) {
         return teardown().then(clearLogin).then(function () { log('kijelentkezve'); json(res, 200, { ok: true }); });
       if (req.method === 'GET' && path === '/api/channels') return channels().then(function (l) { json(res, 200, l); });
       if (req.method === 'GET' && path === '/api/epg') return epg().then(function (m) { json(res, 200, m); });
+      if (req.method === 'GET' && path === '/api/guide') {   // one day of some channels, for the TV guide screen
+        var q = new URL(req.url, 'http://x').searchParams, from = Number(q.get('from')), to = Number(q.get('to'));
+        var ids = String(q.get('ids') || '').split(',').filter(function (id) { return /^[\w.:-]{1,80}$/.test(id); });
+        if (!(from > 0 && to > from && to - from <= 26 * 3600) || !ids.length || ids.length > 30) throw Object.assign(new Error('Invalid guide request'), { status: 400 });
+        return token().then(function (at) { return api.getEpg(at, ids, from, to - 1); }).then(function (m) { json(res, 200, m); });
+      }
       if (req.method === 'POST' && path === '/api/play')
         return readBody(req).then(function (b) {
           var p = JSON.parse(b.toString('utf8') || '{}');
-          return startPlayback(p.drmId);
+          return startPlayback(p.drmId, p.id);
         }).then(function () { json(res, 200, { ok: true }); });
       if (req.method === 'POST' && path === '/api/license')
         return readBody(req).then(license).then(function (out) { send(res, 200, out, 'application/octet-stream'); });
-      if (req.method === 'POST' && path === '/api/stop') return teardown().then(function () { json(res, 200, { ok: true }); });
+      if (req.method === 'POST' && path === '/api/stop') {
+        // a stop that arrives after the next stream was started (its session is closed already) must not close the new one
+        var stopId = new URL(req.url, 'http://x').searchParams.get('id');
+        if (stopId && playId && stopId !== playId) { log('late stop ignored'); return json(res, 200, { ok: true }); }
+        return teardown().then(function () { json(res, 200, { ok: true }); });
+      }
       if (req.method === 'GET' && path.indexOf('/p/') === 0) return mediaProxy(req, res, path);
       send(res, 404, 'Nincs ilyen');
     }).catch(fail);
