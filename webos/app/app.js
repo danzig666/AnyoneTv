@@ -282,8 +282,22 @@ function toProxy(uri) {
   return BASE + '/p/' + u.protocol.replace(':', '') + '/' + u.host + u.pathname + u.search;
 }
 
+/** Before the next channel Shaka closes the DRM session and waits for its "closed" signal. LG TVs close it in some 40 ms
+ *  but never send the signal, so every channel change lost the 1 s limit of that wait. A finished close() is enough. */
+function closeSessionsFast() {
+  var P = window.MediaKeySession && MediaKeySession.prototype;
+  var d = P && Object.getOwnPropertyDescriptor(P, 'closed'), close = P && P.close;
+  if (!d || !d.get || !d.configurable || !close) return;
+  var closing = new WeakMap();
+  P.close = function () { var r = close.apply(this, arguments); closing.set(this, r); return r; };
+  Object.defineProperty(P, 'closed', { configurable: true, enumerable: d.enumerable, get: function () {
+    var c = d.get.call(this), r = closing.get(this);
+    return r ? Promise.race([c, r]) : c;
+  } });
+}
 function initPlayer() {
   shaka.polyfill.installAll();
+  if (IS_TV) try { closeSessionsFast(); } catch (e) {}
   if (!shaka.Player.isBrowserSupported()) throw new Error(T('A Shaka Player nem támogatott ezen az eszközön'));
   bindVideo(video);
   return createPlayer();
@@ -310,9 +324,14 @@ function createPlayer() {
       show('spinner', mode === 'player' && e.buffering);
       if (e.buffering) { startBuffering = starting; return; }
       if (!startBuffering) return;          // also reported once before the stream loads: that is not the start
-      starting = startBuffering = false;
+      startBuffering = false;
       mark('plays');
-      p.configure({ streaming: { rebufferingGoal: REBUFFER } });
+      var my = playToken;
+      setTimeout(function () {
+        if (my !== playToken || p !== player) return;
+        starting = false;
+        p.configure({ streaming: { rebufferingGoal: REBUFFER } });
+      }, START_PHASE);
     });
   });
 }
@@ -996,8 +1015,9 @@ function sideKey(k, isBack) {
 // Pre-buffering is always on; the live delay is 15 s for auto / top resolution and 30 s for the lower ones.
 var BUFFER_AHEAD = 45;   // seconds of video loaded ahead
 var REBUFFER = 8;        // after a stall, wait for this many seconds before playing on
-var START_BUFFER = 2;    // a new channel starts with this many: with 8 the first picture stood still for seconds
-var starting = false, startBuffering = false;    // from the start of a stream until it first plays
+var START_BUFFER = 0.5;  // a new channel starts with this many: with 8 the first picture stood still for seconds
+var START_PHASE = 10000; // ms after it first plays; only then does REBUFFER apply, so a short dip right after the start is no long stop
+var starting = false, startBuffering = false;
 // seconds behind the live edge (room for the buffer on live streams; OneTV keeps only 60 s behind live)
 var LIVE_DELAY_TOP = 15, LIVE_DELAY_LOWER = 30;
 var DEFAULT_HEIGHTS = [1080, 720, 404];   // shown before any channel has been played
