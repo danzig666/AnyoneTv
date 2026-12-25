@@ -621,3 +621,12 @@ body.gpip .g-info { margin-right: 28vw; }
 #gm-title { font-size: 2.4vw; font-weight: 700; line-height: 1.25; }
 #gm-desc { font-size: 1.4vw; line-height: 1.5; color: #c9d1e2; overflow: hidden; }
 .gm-hint { font-size: 1.05vw; color: #7d8799; margin-top: .6vw; }
+
+/* exit question: the picture stays visible behind it */
+#exit { position: absolute; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; background: rgba(5,7,12,.55); }
+#exit.hidden { display: none; }
+#exit .card { width: 34vw; text-align: center; }
+.ex-title { font-size: 1.9vw; font-weight: 600; }
+.ex-row { display: flex; justify-content: center; margin: 1.8vw 0 1.2vw; }
+.ex-btn { min-width: 11vw; margin: 0 .6vw; padding: .9vw 1.4vw; border-radius: 2vw; font-size: 1.35vw; background: #1c212c; color: #cfd6e2; cursor: pointer; }
+.ex-btn.focus { background: #00a4b2; color: #fff; box-shadow: 0 0 0 .2vw #fff; }

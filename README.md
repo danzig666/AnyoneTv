@@ -97,7 +97,8 @@ Rooted TVs (Homebrew Channel) have no such limit.
 | ▶❚❚ | – | Pause / play |
 | ⏪ / ⏩ | – | Seek back / forward |
 | CH+ / CH− | – | Next / previous channel |
-| Back | Up to the tabs, then the profile button, then exit | Back to the list |
+| Back | Exit, after a question (the programme keeps playing) | Back to the list |
+| Yellow | All channels / favourites | |
 
 In the controls, press ▲ to reach the timeline, then ◀ / ▶ to seek (on channels with catch-up); ⏪ / ⏩ do the same
 directly. Within the last minute the jump is instant, further back the programme is loaded from the start.
