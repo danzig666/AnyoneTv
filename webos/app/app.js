@@ -469,6 +469,15 @@ function onVideoEnded() {
   if (nowSec() - at < 60) backToLive();
   else playCatchup(cur, p, at - p.start);
 }
+var FROMSTART_MIN = 60;   // the "from the start" offer appears once the programme has run this many seconds
+/** The running programme can be watched from its start (OneTV allows it) and has been on for a while. */
+function fromStartOk(p) { return !!(p && !p.filler && (p.so || p.cu) && nowSec() - p.start >= FROMSTART_MIN && nowSec() < p.end); }
+/** Player: the "Elejétől" button, in place of ÉLŐ, while watching live. */
+function fromStartShown() {
+  if (cu || !streamOn || cur < 0 || mode !== 'player' || goLiveShown()) return false;
+  var p = nowNext(channels[cur]).now;
+  return fromStartOk(p) && progAllowed(p);
+}
 function canRestart(i) {
   var nn = nowNext(channels[i]);
   return !!(nn.now && (nn.now.so || nn.now.cu));
@@ -734,6 +743,7 @@ function updatePip() {
   if (mode === 'guide') { guidePip(); renderGuide(); return; }
   if (mode !== 'browse') return;
   document.body.className = 'browse' + (streamOn ? ' pip' : '') + (videoFocus ? ' vfocus' : '') + (tab === 'cat' ? ' cattab' : '');
+  if (sel < 0) renderDetail();             // on the tabs the details come and go with the stream
   placePip();
 }
 
@@ -786,6 +796,7 @@ var NB_VARIANT = 'a';
 function renderOverlay() {
   var ch = channels[cur];
   if (!ch) return;
+  if (tlTarget != null && (ovFocus !== 'bar' || !tlProg() || tlProg().start !== tlFor)) tlCancel();
   var nn = nowNext(ch);
   setLogo($('ov-logo'), ch.logo);
   $('ov-name').textContent = ch.name;
@@ -826,12 +837,16 @@ function renderOverlay() {
   if (!gl && ovFocus === 'golive') ovFocus = 'play';
   $('ov-golive').className = 'ovbtn pill' + (gl ? '' : ' hidden') + (ovFocus === 'golive' ? ' focus' : '');
   if (!streamOn && ovFocus === 'gear') ovFocus = 'next';
+  var fs = fromStartShown();
+  if (!fs && ovFocus === 'fromstart') ovFocus = 'play';
+  $('ov-fromstart').className = 'ovbtn pill' + (fs ? '' : ' hidden') + (ovFocus === 'fromstart' ? ' focus' : '');
   $('ov-gear').className = 'ovbtn round side' + (streamOn ? '' : ' hidden') + (ovFocus === 'gear' ? ' focus' : '') + (trkOpen ? ' open' : '');
 }
 // ---------- timeline (seeking within the programme) ----------
 // catch-up indicators: a = LIVE button + badge, b = striped delay, c = hint at the bar
 var CU_UI = { a: true, b: false, c: true };
 var tlTarget = null;   // target position while seeking (seconds from programme start), otherwise null
+var tlFor = 0;         // start of the programme tlTarget belongs to
 var tlTimer = null, tlLast = 0, tlStreak = 0;
 var TL_STEPS = [10, 10, 30, 30, 60, 60, 120, 120, 300];
 var AT_LIVE = 12;      // closer than this to the live point counts as live (tolerance for stalls / drift)
@@ -868,7 +883,7 @@ function renderTimeline() {
   lag.style.left = pct(pos); lag.style.width = pct(Math.max(0, t.live - pos));
   lag.style.display = CU_UI.b && t.edge - pos >= AT_LIVE ? '' : 'none';
   var hint = $('ov-hint');
-  hint.textContent = CU_UI.c && avail && ovFocus === 'bar' ? T('◀ ▶ tekerés') : '';
+  hint.textContent = CU_UI.c && avail && ovFocus === 'bar' ? T(tlTarget != null ? 'OK: ugrás ide · Vissza: mégse' : '◀ ▶ tekerés') : '';
   var behind = t.edge - pos;
   var atLive = behind < AT_LIVE;
   var lv = $('ov-live');
@@ -882,7 +897,7 @@ function renderTimeline() {
   lab.textContent = hhmm(t.p.start + pos);
   bar.className = 'progress tl' + (ovFocus === 'bar' ? ' focus' : '') + (avail ? ' avail' : '') + (tlTarget != null || !atLive ? ' behind' : '');
 }
-/** Left/right on the timeline: accelerating steps, the actual seek happens after a short pause. */
+/** Left/right on the timeline: accelerating steps that only move the marker; OK jumps there, leaving the timeline cancels. */
 function tlScrub(dir) {
   var t = tlState();
   if (!t) return;
@@ -890,12 +905,14 @@ function tlScrub(dir) {
   tlStreak = nowMs - tlLast < 600 ? tlStreak + 1 : 0;
   tlLast = nowMs;
   var step = TL_STEPS[Math.min(tlStreak, TL_STEPS.length - 1)];
-  if (tlTarget == null) tlTarget = t.pos;
+  if (tlTarget == null) { tlTarget = t.pos; tlFor = t.p.start; }
   tlTarget = Math.max(0, Math.min(t.edge, tlTarget + dir * step));
   clearTimeout(tlTimer);
-  tlTimer = setTimeout(tlApply, 700);
 }
+/** The marker belongs to the timeline and to one programme: it goes away with either. */
+function tlCancel() { tlTarget = null; clearTimeout(tlTimer); }
 function tlApply() {
+  clearTimeout(tlTimer);
   var t = tlState();
   var target = tlTarget;
   tlTarget = null;
@@ -936,9 +953,9 @@ function showOverlay(focus) {
   $('ov').className = ovClass();
   renderOverlay();
   clearTimeout(ovTimer);
-  ovTimer = setTimeout(hideOverlay, trkOpen ? OV_TIMEOUT * 3 : OV_TIMEOUT);
+  ovTimer = setTimeout(hideOverlay, trkOpen || tlTarget != null ? OV_TIMEOUT * 3 : OV_TIMEOUT);
 }
-function hideOverlay() { clearTimeout(ovTimer); closeTracks(); show('ov', false); }
+function hideOverlay() { clearTimeout(ovTimer); tlCancel(); closeTracks(); show('ov', false); }
 setInterval(function () { if (mode === 'player' && overlayVisible()) renderOverlay(); }, 1000);
 function ovActivate(k) {
   k = k || ovFocus;
@@ -948,7 +965,8 @@ function ovActivate(k) {
   else if (k === 'play') togglePause();
   else if (k === 'gear') { if (trkOpen) closeTracks(); else openTracks(); }
   else if (k === 'golive') { tlTarget = null; ovFocus = 'play'; backToLive(); }
-  else if (k === 'bar') { if (cu) { tlTarget = null; backToLive(); } } // OK on the timeline: back to live
+  else if (k === 'fromstart') { ovFocus = 'play'; if (fromStartShown()) playCatchup(cur, nowNext(channels[cur]).now); }
+  else if (k === 'bar') { if (tlTarget != null) tlApply(); else togglePause(); }   // OK on the timeline: jump to the marker, without one pause / play
 }
 $('ov-back').onclick = function () { ovActivate('back'); };
 $('ov-prev').onclick = function () { ovFocus = 'prev'; ovActivate('prev'); showOverlay(); };
@@ -956,6 +974,7 @@ $('ov-next').onclick = function () { ovFocus = 'next'; ovActivate('next'); showO
 $('ov-nb-prev').onclick = function () { ovFocus = 'prev'; ovActivate('prev'); showOverlay(); };
 $('ov-nb-next').onclick = function () { ovFocus = 'next'; ovActivate('next'); showOverlay(); };
 $('ov-golive').onclick = function () { ovActivate('golive'); showOverlay(); };
+$('ov-fromstart').onclick = function () { ovActivate('fromstart'); showOverlay(); };
 $('ov-play').onclick = function () { ovFocus = 'play'; ovActivate('play'); showOverlay(); };
 document.addEventListener('mousemove', function () { if (mode === 'player' && !csOpen) showOverlay(); });
 
@@ -1271,6 +1290,7 @@ $('ov-gear').onclick = function () { ovFocus = 'gear'; if (trkOpen) closeTracks(
 function playerKey(k, isBack) {
   if (csOpen) { sideKey(k, isBack); return true; }
   if (isBack && trkOpen) { closeTracks(); showOverlay(); return true; }
+  if (isBack && tlTarget != null) { tlCancel(); showOverlay(); return true; }
   if (isBack || k === KEY.STOP) { backToList(); return true; }
   // ⏪ / ⏩ seek on the timeline (live too, where the channel allows it); CH+ / CH- change channel
   if ((k === KEY.FF || k === KEY.RW) && tlAvailable()) { ovFocus = 'bar'; showOverlay('bar'); tlScrub(k === KEY.FF ? 1 : -1); return true; }
@@ -1287,6 +1307,7 @@ function playerKey(k, isBack) {
   if (trkOpen) { tracksKey(k); showOverlay(); return true; }
   var row = ['prev', 'play', 'next'];
   if (goLiveShown()) row.unshift('golive');
+  else if (fromStartShown()) row.unshift('fromstart');
   if (streamOn) row.push('gear');
   var hasBar = tlAvailable();
   var top = ovFocus === 'back';
@@ -1434,7 +1455,8 @@ function fixSel() {
 
 function renderDetail() {
   var v = view();
-  var ch = sel >= 0 ? channels[v[sel]] : null;
+  // on the tabs the details of the running channel stay beside its small picture
+  var ch = sel >= 0 ? channels[v[sel]] : streamOn ? channels[cur] : null;
   if (!ch) { show('detail', false); return; }
   var nn = nowNext(ch);
   setLogo($('d-logo'), ch.logo);
@@ -2336,7 +2358,7 @@ $('cs-items').addEventListener('wheel', function (e) {
   wheelStep(e, function (d) { if (csOpen) sideKey(d > 0 ? KEY.DOWN : KEY.UP, false); });
 }, { passive: false });
 [['ov-back', 'back'], ['ov-prev', 'prev'], ['ov-next', 'next'], ['ov-nb-prev', 'prev'], ['ov-nb-next', 'next'],
- ['ov-play', 'play'], ['ov-golive', 'golive'], ['ov-gear', 'gear']].forEach(function (b) {
+ ['ov-play', 'play'], ['ov-golive', 'golive'], ['ov-fromstart', 'fromstart'], ['ov-gear', 'gear']].forEach(function (b) {
   $(b[0]).addEventListener('mouseenter', function () {
     if (!pointerMoved() || mode !== 'player' || ovFocus === b[1]) return;
     ovFocus = b[1]; showOverlay();
@@ -2348,7 +2370,7 @@ $('ov-tl').addEventListener('click', function (e) {
   var t = tlState(); if (!t) return;
   var r = $('ov-tl').getBoundingClientRect();
   var x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-  tlTarget = Math.max(0, Math.min(t.live, x * t.dur));
+  tlTarget = Math.max(0, Math.min(t.live, x * t.dur)); tlFor = t.p.start;
   ovFocus = 'bar';
   clearTimeout(tlTimer); tlTimer = setTimeout(tlApply, 300);
   showOverlay();
