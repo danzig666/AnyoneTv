@@ -6,6 +6,8 @@ var http = require('http');
 var https = require('https');
 var tls = require('tls');
 var crypto = require('crypto');
+var fs = require('fs');
+var nodePath = require('path');
 var URL = require('url').URL;
 
 var API_BASE = 'https://api.production4ig.opentv.com';
@@ -126,6 +128,65 @@ function rawRequestNode(method, url, opts) {
   });
 }
 
+/** OneTV has no square logo for some channels (HTTP 500), only a 16:9 one. */
+function channelLogoUrl(id, wide) {
+  return IMAGE_BASE + '/images/v1/image/channel/' + encodeURIComponent(id) + '/logo?aspect=' + (wide ? '16x9&height=144' : '1x1&height=256') + '&imageFormat=webp&width=256';
+}
+
+/**
+ * Channel logos on the TV's storage: the image server forbids the browser to keep them (no-store), so every start
+ * downloaded all of them again. A missing logo is answered with a redirect to the image server and saved in the
+ * background: the browser opens only 6 connections to this server, and logos must not hold up the video on them.
+ */
+var LOGO_MAX_AGE = 7 * 86400e3;     // older ones are still shown, and downloaded again in the background
+var LOGO_RETRY = 3600e3;            // after a failed download
+function createLogos(dir, log) {
+  var busy = {}, failed = {}, queue = [], running = 0;
+  function file(id) { return nodePath.join(dir, id.replace(/[^\w.-]/g, '_') + '.webp'); }
+  function isWebp(b) { return b.length > 12 && b.length < 300000 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'; }
+  function download(id, wide) {
+    return rawRequest('GET', channelLogoUrl(id, wide), { timeout: 10000 }).then(function (r) {
+      if (r.status === 200 && isWebp(r.body)) return r.body;
+      if (!wide) return download(id, true);
+      throw new Error('HTTP ' + r.status);
+    });
+  }
+  function next() {
+    if (running >= 2 || !queue.length) return;
+    var id = queue.shift();
+    running++;
+    download(id).then(function (body) {
+      var f = file(id), tmp = f + '.tmp';
+      try { fs.mkdirSync(dir); } catch (e) {}
+      fs.writeFileSync(tmp, body);       // renamed when complete: a power cut cannot leave half a picture
+      fs.renameSync(tmp, f);
+    }).catch(function (e) { failed[id] = Date.now(); log('logo not saved: ' + id + ' ' + e.message); })
+      .then(function () { running--; delete busy[id]; next(); });
+  }
+  function save(id) {
+    if (busy[id] || Date.now() - (failed[id] || 0) < LOGO_RETRY) return;
+    busy[id] = true;
+    queue.push(id);
+    next();
+  }
+  return function (id, wide, res) {
+    if (!/^[\w.:-]{1,80}$/.test(id)) { res.writeHead(404); return res.end(); }
+    var f = file(id);
+    fs.stat(f, function (e, st) {
+      fs.readFile(f, function (e2, body) {
+        if (e || e2 || !isWebp(body)) {
+          if (dir) save(id);
+          res.writeHead(302, { Location: channelLogoUrl(id, wide), 'Cache-Control': 'no-store' });
+          return res.end();
+        }
+        if (Math.abs(Date.now() - st.mtime.getTime()) > LOGO_MAX_AGE) save(id);
+        res.writeHead(200, { 'Content-Type': 'image/webp', 'Content-Length': body.length, 'Cache-Control': 'max-age=86400' });
+        res.end(body);
+      });
+    });
+  };
+}
+
 function createApi(profileName) {
   var DEVICE = PROFILES[(profileName || 'android').toLowerCase()] || PROFILES.android;
 
@@ -218,10 +279,6 @@ function createApi(profileName) {
 
   function authHeaders(at) { return Object.assign({ Authorization: 'Bearer ' + at }, deviceHeaders()); }
 
-  function channelLogoUrl(id, size) {
-    size = size || 256;
-    return IMAGE_BASE + '/images/v1/image/channel/' + id + '/logo?aspect=1x1&height=' + size + '&imageFormat=webp&width=' + size;
-  }
 
   function getChannelList(at) {
     return Promise.all([
@@ -250,7 +307,7 @@ function createApi(profileName) {
           channelId: id,
           drmId: tech.drmId,
           manifestUrl: tech.NetworkLocation,
-          logo: id ? channelLogoUrl(id) : null,
+          logo: id ? '/logo/' + encodeURIComponent(id) : null,   // see createLogos()
           genres: ed.Categories || [],
         });
       });
@@ -660,6 +717,7 @@ function createProxy(o) {
     });
   }
 
+  var logos = createLogos(o.logoDir || '', log);
   function handle(req, res) {
     var path = new URL(req.url, 'http://x').pathname;
     var fail = function (e) {
@@ -713,6 +771,8 @@ function createProxy(o) {
         if (stopId && playId && stopId !== playId) { log('late stop ignored'); return json(res, 200, { ok: true }); }
         return teardown().then(function () { json(res, 200, { ok: true }); });
       }
+      if (req.method === 'GET' && path.indexOf('/logo/') === 0)
+        return logos(decodeURIComponent(path.slice(6)), /[?&]wide=1/.test(req.url), res);
       if (req.method === 'GET' && path.indexOf('/p/') === 0) return mediaProxy(req, res, path);
       send(res, 404, 'Nincs ilyen');
     }).catch(fail);
