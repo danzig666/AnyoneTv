@@ -316,7 +316,11 @@ function createPlayer() {
     });
     configureVideo();
     var T = shaka.net.NetworkingEngine.RequestType;
+    p.getNetworkingEngine().registerResponseFilter(function (type, res) {
+      if (type === T.MANIFEST && p === player) growManifest(res);
+    });
     p.getNetworkingEngine().registerRequestFilter(function (type, req) {
+      if (type === T.MANIFEST && p === player && growing(req.uris[0])) req.uris = req.uris.map(growUrl);
       if (USE_PROXY && (type === T.MANIFEST || type === T.SEGMENT)) req.uris = req.uris.map(toProxy);
       if (type === T.LICENSE) return sessionReady;    // the stream loads while the DRM session is still being set up
     });
@@ -421,8 +425,11 @@ function doRecover() {
   if (!streamOn || cur < 0) return;
   if (!navigator.onLine) { scheduleRecover('Nincs internetkapcsolat'); return; }
   if (recoverTry === 1 && player && player.retryStreaming && player.retryStreaming()) { stallSince = 0; return; }
+  reloadStream();
+}
+function reloadStream() {
   var opts = {};
-  if (cu) { var cp = cuPos(); opts = cuOpts(cp ? cp.pos : 0); }
+  if (cu) { opts = cuOpts(cu.at); grow = false; }   // the last position: a failed try leaves the player empty
   opts.recover = true;
   startStream(cur, opts);
 }
@@ -436,7 +443,8 @@ function onPlayerError(err) {
 setInterval(function () {
   if (!streamOn || !player || !hasPlayed || video.paused || recoverTimer) { lastTime = -1; stallSince = 0; return; }
   var t = video.currentTime;
-  if (t !== lastTime) { lastTime = t; stallSince = 0; return; }
+  if (t !== lastTime) { lastTime = t; stallSince = 0; if (cu) cu.at = cuPos().pos; return; }
+  if (growRanOut()) { growBad = true; recoverTry = recoverTry || 1; reloadStream(); return; }
   if (!stallSince) stallSince = Date.now();
   else if (Date.now() - stallSince > 15000) { stallSince = 0; scheduleRecover('Elakadt az adás'); }
 }, 2000);
@@ -460,9 +468,49 @@ function catchupUrl(ch, p) {
   var keep = (parts[1] || '').split('&').filter(function (kv) { return kv && !/^(start_time|end_time)=/.test(kv); });
   // for a programme that is still running, end the request now: with a future end_time the stream is a live one
   // whose seek window is only about a minute, so a seek minutes back was clamped to near the live edge
-  var end = Math.min(p.end + CU_GUARD_END, nowSec() - LIVE_DELAY_TOP);
+  // (such a recording is then kept growing, see growManifest)
+  var end = catchupEnd(p);
   return parts[0] + '?start_time=' + isoSec(p.start - CU_GUARD_START) + '&end_time=' + isoSec(end) +
     (keep.length ? '&' + keep.join('&') : '');
+}
+function catchupEnd(p) { return Math.min(p.end + CU_GUARD_END, nowSec() - LIVE_DELAY_TOP); }
+
+// The recording of a running programme ends at the moment it was asked for. Loading the next part as a new stream made a
+// break and used a DRM session each time, so the player is told that the recording is a live one and asks for its manifest
+// again and again, each time with a later end_time. Once the whole programme is there, it is a finished recording.
+var GROW_MAX = 30, GROW_MIN = 5;        // seconds between two manifests
+var grow = false;                       // off after a failure: then the parts are loaded one after the other
+var growBad = false;                    // it did not work: not tried again until the app is restarted
+var growEnd = 0, growNext = 0;          // end of the newest manifest (epoch s), when the next one is due
+function growing(uri) {
+  return grow && !!cu && uri.indexOf('start_time=' + isoSec(cu.prog.start - CU_GUARD_START)) >= 0;
+}
+function growUrl(uri) { return uri.replace(/end_time=[^&]*/, 'end_time=' + isoSec(catchupEnd(cu.prog))); }
+function growManifest(res) {
+  if (!growing(res.uri)) return;
+  var m = /end_time=([^&]*)/.exec(res.uri), end = m ? Date.parse(decodeURIComponent(m[1])) / 1000 : 0;
+  if (!end) return;
+  growEnd = end; growNext = Infinity;
+  if (end >= cu.prog.end + CU_GUARD_END) return;             // complete
+  var xml = shaka.util.StringUtils.fromUTF8(res.data), tag = /<MPD\b[^>]*>/.exec(xml);
+  if (!tag || !/\stype="static"/.test(tag[0]) || !/\savailabilityStartTime="/.test(tag[0])) { grow = false; growBad = true; return; }
+  // often enough that the next part is there well before the picture gets to the end of this one
+  var cp = cuPos(), left = end - (cu.prog.start + (cp && cp.pos ? cp.pos : cu.at || 0));
+  var wait = Math.max(GROW_MIN, Math.min(GROW_MAX, Math.floor(left / 3)));
+  growNext = nowSec() + wait;
+  var live = tag[0].replace(/\s(mediaPresentationDuration|minimumUpdatePeriod|timeShiftBufferDepth|suggestedPresentationDelay)="[^"]*"/g, '')
+    .replace(/\stype="static"/, ' type="dynamic" minimumUpdatePeriod="PT' + wait + 'S"');
+  xml = xml.replace(tag[0], function () { return live; });
+  var last = xml.lastIndexOf('<Period');                     // its end moves too
+  if (last >= 0) xml = xml.slice(0, last) + xml.slice(last).replace(/^<Period\b[^>]*>/, function (t) { return t.replace(/\sduration="[^"]*"/, ''); });
+  res.data = shaka.util.StringUtils.toUTF8(xml);
+}
+/** The growing recording does not reach this moment yet, or would run out before its next part comes. */
+function growTooFar(epoch) { return grow && !!cu && growNext !== Infinity && epoch + Math.max(0, growNext - nowSec()) + 8 > growEnd; }
+/** The picture stands at the end of the recording because its next part did not come. */
+function growRanOut() {
+  var cp = grow && nowSec() > growNext + 2 ? cuPos() : null;
+  return !!cp && cu.prog.start + cp.pos > growEnd - 8;
 }
 /** Catch-up of a running programme reaches its end (the moment it was requested): continue from there, or go live if close. */
 function onVideoEnded() {
@@ -489,9 +537,10 @@ function canRestart(i) {
 var CU_START_LEAD = 60;   // "from the start" begins this many seconds before the listed start (schedules are not exact)
 /** Play the current programme (or an earlier one) from the start; offset = seconds from the listed start. */
 function playCatchup(i, p, offset) {
-  cu = { prog: p };
   if (offset == null) offset = -CU_START_LEAD;
-  startStream(i, { url: catchupUrl(channels[i], p), seek: CU_GUARD_START + (offset || 0), seekEpoch: p.start + (offset || 0), keepCu: true });
+  cu = { prog: p, at: offset };
+  grow = !growBad;
+  startStream(i, { url: catchupUrl(channels[i], p), seek: CU_GUARD_START + offset, seekEpoch: p.start + offset, keepCu: true });
   showOverlay(ovFocus === 'bar' ? 'bar' : 'play');
 }
 /** From the list: the channel's current programme from the start, full screen. */
@@ -665,6 +714,10 @@ function startStream(i, opts) {
     .catch(function (e) {
       if (my !== playToken || (e && e.code === 7000) || e.needLogin) return;
       if (e.refused && e.refused.limit) { onRefused(e.refused, opts); return; }
+      if (grow && cu && opts.url && (e.category === 3 || e.category === 4)) {   // the player cannot use it as a growing one
+        grow = false; growBad = true;
+        return startStream(i, opts);
+      }
       if (opts.recover && streamOn) {                       // while reconnecting: do not give up
         scheduleRecover('Még nincs kapcsolat');
         return;
@@ -962,7 +1015,8 @@ function tlApply() {
     else { seekToEpoch(t.p.start + t.edge, true); renderOverlay(); }
     return;
   }
-  if (cu) { seekToEpoch(t.p.start + target, true); renderOverlay(); }
+  if (cu && growTooFar(t.p.start + target)) playCatchup(cur, t.p, target);
+  else if (cu) { seekToEpoch(t.p.start + target, true); renderOverlay(); }
   else if (seekToEpoch(t.p.start + target)) renderOverlay();       // inside the live window (~1 min): no reload
   else playCatchup(cur, t.p, target);                              // further back: load the programme from the start
 }
