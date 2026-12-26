@@ -13,9 +13,10 @@ Használat előtt olvasd el a [jogi nyilatkozatot](DISCLAIMER.md) (angolul).
 ## Mit tud
 
 - Élő adás az előfizetésed összes csatornáján, csatornalogókkal és műsoradatokkal (most / következő, leírás)
-- Műsorújság 7 napra vissza és 10 napra előre: a futó műsort élőben, a visszanézhetőt az elejétől indítja
+- Műsorújság 7 napra vissza és 10 napra előre: a futó műsort élőben vagy az elejétől, a visszanézhetőt az elejétől indítja
 - Induláskor teljes képernyőn folytatja az utoljára nézett csatornát, ha már be vagy jelentkezve
-- Visszanézés és tekerés, ahol a OneTV engedi (kb. 7 napra visszamenőleg), az idősávon vagy a ⏪ / ⏩ gombokkal
+- Visszanézés és tekerés, ahol a OneTV engedi (kb. 7 napra visszamenőleg), az idősávon vagy a ⏪ / ⏩ gombokkal: ezek csak a jelölőt mozgatják, az OK ugrik oda
+- „Elejétől” gomb a lejátszóban: a futó műsor újrakezdése, ahol a OneTV engedi
 - Ha a OneTV a sok csatornaváltás miatt átmenetileg nem indít új adást, az app kiírja az okát, visszaszámol, majd magától újrapróbálja
 - Kedvencek, kategóriaszűrő, profilválasztás („Ki nézi?”) és PIN-kóddal védett gyerekprofil
 - Csatornaváltás CH+ / CH− gombbal, számgombokkal vagy oldalsó csatornalistával (◀); a listában a futó adás kicsiben megy tovább, csatornát csak az OK vált
@@ -102,7 +103,7 @@ Rootolt tévén (Homebrew Channel) nincs ilyen korlát.
 | Sárga | Összes csatorna / kedvencek | |
 
 A vezérlőkben ▲ gombbal érsz az idősávra, ott ◀ / ▶ gombbal tekerhetsz (visszanézhető csatornákon); a ⏪ / ⏩
-gomb ugyanezt teszi közvetlenül. Az utolsó egy percen belül azonnal ugrik, régebbre a műsort az elejétől tölti be.
+gomb ugyanezt teszi közvetlenül. Az OK ugrik a jelölőhöz, a Vissza elveti. Az utolsó egy percen belül azonnal ugrik, régebbre a műsort az elejétől tölti be.
 Az **ÉLŐ ▸▸** gomb visszavisz az élő adásba.
 
 A **Műsorújság** a fülek sorából, a távirányító műsorújság (Guide) vagy zöld gombjával nyílik; a Guide gomb újabb megnyomása bezárja:

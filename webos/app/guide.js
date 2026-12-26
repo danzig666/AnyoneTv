@@ -104,7 +104,8 @@ function openGuide(keep) {
 }
 function closeGuide() {
   var toPlayer = g.ret === 'player' && streamOn;
-  show('guide', false); show('g-more', false);
+  g.choose = null;
+  show('guide', false); show('g-more', false); show('g-choose', false);
   if (!toPlayer) { openBrowse(tab); return; }
   mode = 'player';
   document.body.className = '';
@@ -129,7 +130,7 @@ function guideFavs() {
 /** Number keys: go to that channel's row. */
 function guideGo(i) {
   if (g.list.indexOf(i) < 0) { g.favs = false; g.list = channels.map(function (_, n) { return n; }); }
-  g.row = g.list.indexOf(i); g.zone = 'grid'; g.more = false;
+  g.row = g.list.indexOf(i); g.zone = 'grid'; g.more = false; g.choose = null;
   renderGuide();
 }
 
@@ -145,17 +146,33 @@ function guideOk() {
     return;
   }
   if (!progAllowed(p) || (isLive(p) && !progAllowed(nowNext(channels[i]).now))) { toast(T('Ez a műsor nem gyerekeknek való.'), true, 4000); return; }
+  // a running programme that can be watched from its start: ask live or from the start
+  if (isLive(p) && fromStartOk(p)) { g.choose = { i: i, p: p, idx: 0 }; renderGuide(); return; }
+  guidePlay(i, p, false);
+}
+function guidePlay(i, p, fromStart) {
+  g.choose = null; show('g-choose', false);
   if (view().indexOf(i) < 0) { tab = 'all'; catFilter = null; }   // CH+ / CH- step through a list that has this channel
   show('guide', false); show('g-more', false);
   gFrom = true; g.ret = 'browse';
   var same = i === cur && streamOn;
-  if (isLive(p) && !(same && cu)) { openPlayer(i); return; }
+  var live = isLive(p) && !fromStart;
+  if (live && !(same && cu)) { openPlayer(i); return; }
   mode = 'player';
   document.body.className = '';
   placePip();
-  if (same && cu && cu.prog.start === p.start) { showOverlay('play'); return; }   // already playing
+  if (!live && !fromStart && same && cu && cu.prog.start === p.start) { showOverlay('play'); return; }   // already playing
   cur = i;
-  if (isLive(p)) backToLive(); else playCatchup(i, p);
+  if (live) backToLive(); else playCatchup(i, p);
+}
+function renderChoose() {
+  var c = g.choose;
+  show('g-choose', !!c);
+  if (!c) return;
+  setText($('gc-sub'), channels[c.i].name + ' · ' + hhmm(c.p.start) + ' – ' + hhmm(c.p.end));
+  setText($('gc-title'), c.p.title);
+  $('gc-live').className = 'gc-btn' + (c.idx === 0 ? ' focus' : '');
+  $('gc-start').className = 'gc-btn' + (c.idx === 1 ? ' focus' : '');
 }
 function guideMove(dir) {
   var i = g.list[g.row], p = progAt(i, g.t), t = dir > 0 ? p.end : p.start - 1;
@@ -195,6 +212,13 @@ function stripOk() {
 
 function guideKey(k, isBack) {
   if (k === KEY.GUIDE) { closeGuide(); return true; }   // the same button opens and closes it
+  if (g.choose) {
+    if (k === KEY.LEFT || k === KEY.RIGHT) g.choose.idx = k === KEY.LEFT ? 0 : 1;
+    else if (k === KEY.OK) { var c = g.choose; guidePlay(c.i, c.p, c.idx === 1); return true; }
+    else if (isBack) g.choose = null;
+    renderGuide();
+    return true;
+  }
   if (g.more) {
     if (isBack || k === KEY.OK || k === KEY.INFO || k === KEY.I) g.more = false; else return true;
   }
@@ -367,10 +391,11 @@ function renderInfo() {
     add('g-bits', [p.genre, p.year, p.country].filter(Boolean).join(' · '));
   }
   setText($('g-desc'), p.filler ? '' : p.desc || p.syn || '');
-  var ok = p.filler && !live ? '' : live ? 'nézés élőben' : replay ? 'visszanézés az elejétől' : p.end <= now ? '' : 'részletek';
+  var ok = p.filler && !live ? '' : live ? (fromStartOk(p) ? 'élőben vagy az elejétől' : 'nézés élőben') : replay ? 'visszanézés az elejétől' : p.end <= now ? '' : 'részletek';
   if (g.zone === 'strip') setText($('g-hint'), T('◀ ▶ nap · OK / ▼: műsorok · Vissza: kilépés a műsorújságból'));
   else setText($('g-hint'), (ok ? 'OK: ' + T(ok) + ' · ' : '') + T('◀ ▶ ▲ ▼ mozgás · Vissza: napok'));
   show('g-more', g.more);
+  renderChoose();
   if (g.more) {
     setText($('gm-title'), p.title);
     $('gm-meta').innerHTML = meta.innerHTML;
@@ -394,6 +419,11 @@ $('g-next').onclick = function () { guideShift(1); renderGuide(); };
 $('g-close').onclick = closeGuide;
 $('g-pip').onclick = function () { if (streamOn) { g.ret = 'player'; closeGuide(); } };
 $('g-more').onclick = function () { g.more = false; renderGuide(); };
+$('gc-live').onclick = function () { if (g.choose) guidePlay(g.choose.i, g.choose.p, false); };
+$('gc-start').onclick = function () { if (g.choose) guidePlay(g.choose.i, g.choose.p, true); };
+$('gc-live').onmouseenter = function () { if (pointerMoved() && g.choose && g.choose.idx !== 0) { g.choose.idx = 0; renderChoose(); } };
+$('gc-start').onmouseenter = function () { if (pointerMoved() && g.choose && g.choose.idx !== 1) { g.choose.idx = 1; renderChoose(); } };
+$('g-choose').onclick = function (e) { if (e.target === this) { g.choose = null; renderGuide(); } };
 // webOS opens its own guide for the Guide button, unless the app's window asks for the key
 (function () {
   var name = '_WEBOS_ACCESS_POLICY_KEYS_GUIDE', w = window.webOSSystem && webOSSystem.window;   // the call differs between versions

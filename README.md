@@ -13,9 +13,10 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 ## Features
 
 - Live TV on all channels of your subscription, with channel logos and programme information (now / next, description)
-- TV guide, 7 days back and 10 days ahead: starts a running programme live, or a past one from the beginning
+- TV guide, 7 days back and 10 days ahead: starts a running programme live or from the beginning, a past one from the beginning
 - Opens the last watched channel full screen at start, if you are already signed in
-- Catch-up and seeking where One TV allows it (about 7 days back), with the timeline or the ⏪ / ⏩ keys
+- Catch-up and seeking where One TV allows it (about 7 days back), with the timeline or the ⏪ / ⏩ keys: these only move the marker, OK jumps there
+- "From start" button in the player: restarts the running programme where One TV allows it
 - Favourites, category filter, profile selection ("Who's watching?") and a PIN-protected Kids profile
 - Channel switching with CH+ / CH−, number keys or a side channel list (◀); the running channel stays visible in the list, only OK switches
 - Hungarian subtitles on/off, adjustable subtitle size and background
@@ -101,7 +102,7 @@ Rooted TVs (Homebrew Channel) have no such limit.
 | Yellow | All channels / favourites | |
 
 In the controls, press ▲ to reach the timeline, then ◀ / ▶ to seek (on channels with catch-up); ⏪ / ⏩ do the same
-directly. Within the last minute the jump is instant, further back the programme is loaded from the start.
+directly. OK jumps to the marker, Back cancels. Within the last minute the jump is instant, further back the programme is loaded from the start.
 **LIVE ▸▸** jumps back to the live broadcast.
 
 The **TV guide** opens from the tab row, or with the Guide or green key of the remote; pressing Guide again closes it:

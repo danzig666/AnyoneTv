@@ -646,3 +646,20 @@ body.gpip .g-info { margin-right: 28vw; }
 /* channel of the small picture in the list, while another channel is selected */
 #pip-name { position: fixed; z-index: 3; margin: .7vw; padding: .3vw .8vw; border-radius: .5vw; background: rgba(13,16,22,.85); color: #fff; font-size: 1.05vw; pointer-events: none; }
 #pip-name.hidden { display: none; }
+
+/* "from the start" of the running programme: player button (where ÉLŐ appears) and the TV guide's chooser */
+#ov-fromstart { position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 3.6vw; padding: 0 1.6vw; border-radius: 1.8vw;
+  font-size: .9em; font-weight: 800; letter-spacing: .03em; gap: .6vw; background: rgba(255,255,255,.12); border: .25vw solid rgba(255,255,255,.5); }
+#ov-fromstart svg { width: 1.4vw; height: 1.4vw; fill: currentColor; }
+#ov-fromstart.focus { background: #00a4b2; border-color: #fff; transform: translateY(-50%) scale(1.06); }
+#g-choose { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 31; display: flex; align-items: center; justify-content: center; background: rgba(5,7,12,.6); }
+#g-choose .gc-box { background: #151a24; border: 1px solid #2a3142; border-radius: 1.2vw; padding: 2vw 2.4vw; min-width: 30vw; text-align: center; box-shadow: 0 1vw 3vw rgba(0,0,0,.6); }
+#gc-sub { color: #9aa3b5; font-size: .85em; margin-bottom: .4vw; }
+#gc-title { font-size: 1.6em; font-weight: 700; margin-bottom: 1.6vw; }
+#g-choose .gc-btns { display: flex; justify-content: center; }
+#g-choose .gc-btn { display: inline-flex; align-items: center; margin: 0 .5vw; padding: .7vw 1.8vw; border-radius: 2vw; background: #2a3142; font-weight: 700; cursor: pointer; }
+#g-choose .gc-btn svg { width: 1.3vw; height: 1.3vw; fill: currentColor; margin-right: .5vw; }
+#g-choose .gc-dot { display: inline-block; width: .7vw; height: .7vw; border-radius: 50%; background: #ff3b4a; margin-right: .6vw; }
+#g-choose .gc-btn.focus { background: #00a4b2; color: #fff; box-shadow: 0 0 0 .22vw #fff; }
+#g-choose .gc-btn.focus .gc-dot { background: #fff; }
+#g-choose .gc-hint { color: #6f7a90; font-size: .8em; margin-top: 1.4vw; }
