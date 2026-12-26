@@ -1705,7 +1705,7 @@ function browseKey(k, isBack) {
       else if (headIdx === 3) openSettings();
       else if (headIdx === 5) openGuide();
       else openProfile();
-    } else if (isBack) askExit();
+    } else if (isBack) backOut();
     else return false;
     return true;
   }
@@ -1739,7 +1739,7 @@ function browseKey(k, isBack) {
   }
   else if (isBack && detailOpen) { detailOpen = false; renderList(); }
   else if (isBack && (heartFocus || restartFocus)) { heartFocus = restartFocus = false; renderList(); }
-  else if (isBack) askExit();
+  else if (isBack) backOut();
   else return false;
   return true;
 }
@@ -1905,7 +1905,7 @@ function visibleFocusables(rootId) { return focusables(rootId).filter(function (
 
 function hideAllScreens() {
   closeSide(); closeTracks();
-  pin = null; ddOpen = false; exitOpen = false;
+  pin = null; ddOpen = false; exitUntil = 0;
   ['list', 'exit', 'detail', 'ov', 'login', 'profile', 'profiles', 'settings', 'pin', 'zapbar', 'loading', 'spinner', 'guide', 'g-more'].forEach(function (id) { show(id, false); });
 }
 
@@ -2112,31 +2112,21 @@ $('p-close').onclick = closeProfile;
 $('l-profile').onclick = openProfile;
 $('p-switch').onclick = function () { show('profile', false); showProfiles(); };
 
-// Back in the list asks first; the video keeps playing until the answer is really "exit".
-var exitOpen = false, exitIdx = 0;
-function askExit() { closeSide(); exitOpen = true; exitIdx = 0; renderExit(); }
-function closeExit() { exitOpen = false; renderExit(); }
-function renderExit() {
-  show('exit', exitOpen);
-  $('ex-yes').className = 'ex-btn' + (exitIdx === 0 ? ' focus' : '');
-  $('ex-no').className = 'ex-btn' + (exitIdx === 1 ? ' focus' : '');
-}
-function exitKey(k, isBack) {
-  if (isBack) closeExit();
-  else if (k === KEY.LEFT || k === KEY.RIGHT) { exitIdx = k === KEY.LEFT ? 0 : 1; renderExit(); }
-  else if (k === KEY.OK) { if (exitIdx === 0) exitApp(); else closeExit(); }
+// Only a double Back leaves the app. The first one in the list returns to the running picture in full screen.
+var EXIT_WAIT = 2500;    // ms for the second press
+var exitUntil = 0;
+function backOut() {
+  if (mode === 'browse' && streamOn) openPlayer(cur);
+  exitUntil = Date.now() + EXIT_WAIT;
+  toast(T('Kilépés: nyomd meg újra a Vissza gombot'), true, EXIT_WAIT);
 }
 function exitApp() {
-  closeExit();
+  exitUntil = 0;
   stopStream();
   if (!IS_TV) return;
   setTimeout(function () { window.close(); }, 200);      // closes the app without a second question from webOS
   setTimeout(function () { if (!document.hidden && window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack(); }, 2000);
 }
-[['ex-yes', 0], ['ex-no', 1]].forEach(function (b) {
-  $(b[0]).onmouseenter = function () { exitIdx = b[1]; renderExit(); };
-  $(b[0]).onclick = function () { if (b[1] === 0) exitApp(); else closeExit(); };
-});
 
 // ---------- profile picker ----------
 function loadProfiles() {
@@ -2228,7 +2218,9 @@ document.addEventListener('keydown', function (e) {
   var k = e.keyCode;
   var isBack = k === KEY.BACK || k === KEY.ESC || (k === KEY.BACKSPACE && mode !== 'login');
   if (pinOpen()) { if (pinKey(e, k, isBack)) { e.preventDefault(); e.stopPropagation(); } return; }
-  if (exitOpen) { exitKey(k, isBack); e.preventDefault(); e.stopPropagation(); return; }
+  if (isBack && e.repeat) { e.preventDefault(); return; }   // a button held down is one press
+  if (isBack && Date.now() < exitUntil) { e.preventDefault(); e.stopPropagation(); exitApp(); return; }
+  exitUntil = 0;                           // another key in between: not a double press
 
   if (mode === 'login') {
     var typing = document.activeElement && document.activeElement.tagName === 'INPUT';
@@ -2242,7 +2234,7 @@ document.addEventListener('keydown', function (e) {
       if (focusIdx === 3) { if (!LANG_CHOSEN) setLang(LANG); setFocus('login', $('lg-user').value ? 1 : 0); }
       else if (focusIdx === 2 || (focusIdx === 1 && $('lg-pass').value)) submitLogin();
       else setFocus('login', focusIdx + 1);
-    } else if (isBack && !typing) askExit();
+    } else if (isBack && !typing) backOut();
     else return;
     e.preventDefault();
     return;
@@ -2251,7 +2243,7 @@ document.addEventListener('keydown', function (e) {
     if (k === KEY.LEFT) { ppIdx = Math.max(0, ppIdx - 1); renderProfiles(); }
     else if (k === KEY.RIGHT) { ppIdx = Math.min(profileList.length - 1, ppIdx + 1); renderProfiles(); }
     else if (k === KEY.OK) chooseProfile();
-    else if (isBack) { if (profileId) { show('profiles', false); startApp(); } else askExit(); }
+    else if (isBack) { if (profileId) { show('profiles', false); startApp(); } else backOut(); }
     else return;
     e.preventDefault();
     return;
@@ -2291,7 +2283,7 @@ document.addEventListener('keydown', function (e) {
 
 // Stop the stream when the app goes to the background (the provider limits concurrent DRM sessions)
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden && exitOpen) closeExit();
+  exitUntil = 0;
   if (mode !== 'player' && mode !== 'browse' && mode !== 'guide') return;
   if (document.hidden) {
     if (!streamOn) return;

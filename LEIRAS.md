@@ -99,7 +99,7 @@ Rootolt tévén (Homebrew Channel) nincs ilyen korlát.
 | ▶❚❚ | – | Szünet / lejátszás |
 | ⏪ / ⏩ | – | Tekerés vissza / előre |
 | CH+ / CH− | – | Következő / előző csatorna |
-| Vissza | Kilépés, rákérdezéssel (közben az adás megy tovább) | Vissza a listára |
+| Vissza | Vissza a futó adáshoz, teljes képernyőre; kétszer gyorsan: kilépés | Vissza a listára |
 | Sárga | Összes csatorna / kedvencek | |
 
 A vezérlőkben ▲ gombbal érsz az idősávra, ott ◀ / ▶ gombbal tekerhetsz (visszanézhető csatornákon); a ⏪ / ⏩
