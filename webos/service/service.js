@@ -91,6 +91,7 @@ function ensureServer(cb) {
       loadState: loadState,
       saveState: saveState,
       extraCAs: config.extraCAs || [],
+      logoDir: path.join(__dirname, 'logos'),   // apart from the sign-in
       log: log,
     });
     proxy.server.on('error', function (e) {
