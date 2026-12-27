@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Anyone TV</title>
+<script>
+// webOS opens its own guide for the Guide button unless the window asks for the key. It looks only when the window
+// comes to the front, so asking late is missed: handleGuideKey in appinfo.json asks in time, this is the reserve.
+(function () {
+  var name = '_WEBOS_ACCESS_POLICY_KEYS_GUIDE', w = window.webOSSystem && webOSSystem.window;   // the call differs between versions
+  try { if (window.PalmSystem && PalmSystem.setWindowProperty) PalmSystem.setWindowProperty(name, 'true'); } catch (e) {}
+  try { if (w && w.setProperty) w.setProperty(name, 'true'); } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

@@ -1,6 +1,6 @@
 {
   "id": "com.anyonetv.player",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "vendor": "Independent developer",
   "type": "web",
   "main": "index.html",
@@ -10,5 +10,6 @@
   "bgColor": "#000000",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
+  "handleGuideKey": true,
   "iconColor": "#000000"
 }
