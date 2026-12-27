@@ -161,7 +161,7 @@ function guidePlay(i, p, fromStart) {
   mode = 'player';
   document.body.className = '';
   placePip();
-  if (!fromStart && same && cu && cu.prog.start === p.start) { showOverlay('play'); return; }   // already playing
+  if (!live && !fromStart && same && cu && cu.prog.start === p.start) { showOverlay('play'); return; }   // already playing
   cur = i;
   if (live) backToLive(); else playCatchup(i, p);
 }
