@@ -426,11 +426,5 @@ $('gc-start').onclick = function () { if (g.choose) guidePlay(g.choose.i, g.choo
 $('gc-live').onmouseenter = function () { if (g.choose && g.choose.idx !== 0) { g.choose.idx = 0; renderChoose(); } };
 $('gc-start').onmouseenter = function () { if (g.choose && g.choose.idx !== 1) { g.choose.idx = 1; renderChoose(); } };
 $('g-choose').onclick = function (e) { if (e.target === this) { g.choose = null; renderGuide(); } };
-// webOS opens its own guide for the Guide button, unless the app's window asks for the key
-(function () {
-  var name = '_WEBOS_ACCESS_POLICY_KEYS_GUIDE', w = window.webOSSystem && webOSSystem.window;   // the call differs between versions
-  try { if (window.PalmSystem && PalmSystem.setWindowProperty) PalmSystem.setWindowProperty(name, 'true'); } catch (e) {}
-  try { if (w && w.setProperty) w.setProperty(name, 'true'); } catch (e) {}
-})();
 $('tab-guide').onclick = function () { openGuide(); };
 setInterval(function () { if (mode === 'guide') renderGuide(); }, 20000);
