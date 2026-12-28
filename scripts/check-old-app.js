@@ -60,7 +60,21 @@ server.listen(0, '127.0.0.1', async () => {
   const check = async (name, x) => { const v = await ev(x); if (v !== true) bad++; console.log((v === true ? 'ok    ' : 'FAIL  ') + name + (v === true ? '' : ' ' + JSON.stringify(v))); };
   const OK = 13, UP = 38, DOWN = 40, LEFT = 37, BACK = 461, GUIDE = 458;
 
-  await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url });
+  await send('Runtime.enable'); await send('Page.enable'); 
+  // this Chromium has no Widevine, which Shaka asks for even with an open stream: its own ClearKey answers instead
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function () {
+    var ask = navigator.requestMediaKeySystemAccess;
+    navigator.requestMediaKeySystemAccess = function (name, configs) {
+      if (name !== 'com.widevine.alpha') return ask.call(navigator, name, configs);
+      return ask.call(navigator, 'org.w3.clearkey', configs.map(function (c) {
+        function plain(l) { return (l || []).map(function (x) { return { contentType: x.contentType }; }); }
+        return { initDataTypes: c.initDataTypes, audioCapabilities: plain(c.audioCapabilities), videoCapabilities: plain(c.videoCapabilities) };
+      })).then(function (a) {
+        return { keySystem: name, getConfiguration: function () { return a.getConfiguration(); }, createMediaKeys: function () { return a.createMediaKeys(); } };
+      });
+    };
+  })()` });
+  await send('Page.navigate', { url });
   await wait(4000);
   console.log(await ev('navigator.userAgent'), '| nogap:', await ev("document.documentElement.classList.contains('nogap')"));
   await check('channels loaded', 'channels.length === 10');
