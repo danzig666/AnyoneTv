@@ -68,6 +68,14 @@ server.listen(0, '127.0.0.1', async () => {
   await check('player', "mode === 'player'");
   const at = await ev("document.querySelector('video').currentTime"); await wait(3000);
   await check('picture runs', `(function(){var v=document.querySelector('video');return v.videoWidth === 640 && v.currentTime > ${at} + 2 || [v.videoWidth, ${at}, v.currentTime, v.readyState]})()`);
+  const mpd = fs.readFileSync(path.join(MEDIA, 'live.mpd'), 'utf8');
+  for (const m of new Set(mpd.match(/<Representation[^>]*>/g))) console.log(m);
+  const types = [...new Set((mpd.match(/mimeType="[^"]+" codecs="[^"]+"/g) || []).map(m => m.replace(/mimeType="([^"]+)" codecs="([^"]+)"/, '$1; codecs="$2"')))];
+  for (const y of types.concat('video/webm; codecs="vp9"', 'video/mp4; codecs="vp09.00.30.08"', 'audio/webm; codecs="opus"', 'audio/mp4; codecs="opus"')) {
+    const cfg = /^video/.test(y) ? { video: { contentType: y, width: 640, height: 360, bitrate: 800000, framerate: 25 } } : { audio: { contentType: y, channels: '2', bitrate: 128000, samplerate: 48000 } };
+    const r = await send('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `navigator.mediaCapabilities.decodingInfo(Object.assign({type:'media-source'},${JSON.stringify(cfg)})).then(function(i){return i.supported},function(e){return String(e)})` });
+    console.log(y, '| MSE', await ev(`MediaSource.isTypeSupported(${JSON.stringify(y)})`), '| decodingInfo', r.result && r.result.value);
+  }
   await key(DOWN); await shot('2-player');
   await key(BACK);
   await check('list with small picture', "mode === 'browse'"); await shot('3-list-small-picture');
