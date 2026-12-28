@@ -35,7 +35,7 @@ server.listen(0, '127.0.0.1', async () => {
   const url = 'http://127.0.0.1:' + server.address().port + '/', dbg = 9333;
   run('ffmpeg', ['-re', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
     '-map', '0:v', '-map', '1:a', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '800k', '-g', '50', '-keyint_min', '50', '-c:a', 'libopus',
-    '-f', 'dash', '-dash_segment_type', 'mp4', '-seg_duration', '2', '-window_size', '30', '-extra_window_size', '10', '-use_template', '1', '-use_timeline', '1',
+    '-f', 'dash', '-dash_segment_type', 'webm', '-seg_duration', '2', '-window_size', '30', '-extra_window_size', '10', '-use_template', '1', '-use_timeline', '1',
     '-adaptation_sets', 'id=0,streams=v id=1,streams=a', path.join(MEDIA, 'live.mpd').replace(/\\/g, '/')]);
   await wait(12000);
   run(CHROME, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720', '--user-data-dir=' + path.join(TMP, 'profile'), '--remote-debugging-port=' + dbg, 'about:blank']);
