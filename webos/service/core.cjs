@@ -1,6 +1,6 @@
 'use strict';
 // OneTV background engine: API client + Widevine license proxy + media proxy + programme guide, in one HTTP server.
-// CommonJS and Node 12 compatible (older webOS TVs run Node 12), so no fetch, ?. or ??.
+// CommonJS and plain ES5: webOS 4 runs Node 0.12, webOS 5 Node 8.12, webOS 22 Node 12. What Node 0.12 lacks is in old-node.js.
 // Used by the webOS JS service on the TV (webos/service/service.js) and by dev/server.mjs on a PC.
 var http = require('http');
 var https = require('https');
@@ -8,7 +8,8 @@ var tls = require('tls');
 var crypto = require('crypto');
 var fs = require('fs');
 var nodePath = require('path');
-var URL = require('url').URL;
+var oldNode = require('./old-node.js');
+var URL = oldNode.URL;
 
 var API_BASE = 'https://api.production4ig.opentv.com';
 var IMAGE_BASE = 'https://imageservice.production4ig.opentv.com';
@@ -69,7 +70,7 @@ function ApiError(status, body, path) {
 /**
  * HTTP(S) request. Result: { status, headers, body: Buffer }.
  * Uses the built-in fetch when available (Node 18+; among TVs only webOS 26, which has Node 20).
- * webOS 22-25 (Node 12 / 16) use the https module below.
+ * webOS 4-25 (Node 0.12 / 8 / 12 / 16) use the https module below.
  */
 function rawRequest(method, url, opts) {
   opts = opts || {};
@@ -101,8 +102,23 @@ var API_CIPHERS = [
   'ECDHE-RSA-AES256-GCM-SHA384', 'ECDHE-ECDSA-CHACHA20-POLY1305', 'ECDHE-RSA-CHACHA20-POLY1305',
   'ECDHE-RSA-AES128-SHA', 'ECDHE-RSA-AES256-SHA', 'AES128-GCM-SHA256', 'AES256-GCM-SHA384', 'AES128-SHA', 'AES256-SHA',
 ].join(':');
+var API_CURVES = 'X25519:P-256:P-384';
+// Node 8 (webOS 5, OpenSSL 1.0.2) knows neither X25519 nor the TLS 1.3 ciphers, and refuses the whole list;
+// Node 0.12 (webOS 4) takes no list of curves at all: it offers all it knows
+function tlsAccepts(curves) {
+  try { tls.createSecureContext({ ciphers: API_CIPHERS, ecdhCurve: curves }); return true; } catch (e) { return false; }
+}
+if (!tlsAccepts(API_CURVES)) {
+  API_CIPHERS = API_CIPHERS.split(':').filter(function (c) { return c.indexOf('TLS_') !== 0; }).join(':');
+  API_CURVES = tlsAccepts('P-256:P-384') ? 'P-256:P-384' : undefined;
+}
 var apiAgent = new https.Agent({ keepAlive: true, maxSockets: 6, ALPNProtocols: ['http/1.1'],
-  ciphers: API_CIPHERS, ecdhCurve: 'X25519:P-256:P-384' });
+  ciphers: API_CIPHERS, ecdhCurve: API_CURVES });
+
+/** Request options from a URL object: Node 8 has no request(url, options, callback). */
+function urlOptions(u, o) {
+  return Object.assign({ protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search }, o);
+}
 
 function rawRequestNode(method, url, opts) {
   return new Promise(function (resolve, reject) {
@@ -114,7 +130,7 @@ function rawRequestNode(method, url, opts) {
     if (body) headers['Content-Length'] = body.length;
     else if (method === 'POST' || method === 'PUT') headers['Content-Length'] = 0;
     var agent = opts.agent || (lib === https ? apiAgent : undefined);
-    var req = lib.request(u, { method: method, headers: headers, agent: agent }, function (res) {
+    var req = lib.request(urlOptions(u, { method: method, headers: headers, agent: agent }), function (res) {
       var chunks = [];
       res.on('data', function (c) { chunks.push(c); });
       res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
@@ -143,7 +159,7 @@ var LOGO_RETRY = 3600e3;            // after a failed download
 function createLogos(dir, log) {
   var busy = {}, failed = {}, queue = [], running = 0;
   function file(id) { return nodePath.join(dir, id.replace(/[^\w.-]/g, '_') + '.webp'); }
-  function isWebp(b) { return b.length > 12 && b.length < 300000 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'; }
+  function isWebp(b) { return b.length > 12 && b.length < 300000 && b.toString('binary', 0, 4) === 'RIFF' && b.toString('binary', 8, 12) === 'WEBP'; }
   function download(id, wide) {
     return rawRequest('GET', channelLogoUrl(id, wide), { timeout: 10000 }).then(function (r) {
       if (r.status === 200 && isWebp(r.body)) return r.body;
@@ -220,7 +236,7 @@ function createApi(profileName) {
   }
 
   function encryptPassword(password) {
-    return crypto.publicEncrypt({ key: LOGIN_PUBKEY, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(password, 'utf8')).toString('base64');
+    return crypto.publicEncrypt({ key: LOGIN_PUBKEY, padding: (crypto.constants || require('constants')).RSA_PKCS1_PADDING }, Buffer.from(password, 'utf8')).toString('base64');
   }
 
   function signIn(username, password, deviceId) {
@@ -650,7 +666,12 @@ function createProxy(o) {
   var extraCAs = o.extraCAs || [];
   if (extraCAs.length) log(extraCAs.length + ' extra intermediate certificate(s) loaded');
   var agentOpts = { keepAlive: true, maxSockets: 16 };
-  if (extraCAs.length) agentOpts.ca = tls.rootCertificates.concat(extraCAs);
+  if (extraCAs.length && tls.rootCertificates) agentOpts.ca = tls.rootCertificates.concat(extraCAs);
+  else if (!tls.rootCertificates) {    // Node 0.12 and 8 have no list of their root certificates: add ours to the default ones
+    agentOpts.secureContext = tls.createSecureContext();
+    // Node 0.12 has one store for all connections, so the licence server's root gets in there as well
+    oldNode.ROOTS.concat(extraCAs).forEach(function (pem) { agentOpts.secureContext.context.addCACert(pem); });
+  }
   var mediaAgent = new https.Agent(agentOpts);
   var httpAgent = new http.Agent({ keepAlive: true, maxSockets: 16 });
 
@@ -661,10 +682,10 @@ function createProxy(o) {
     var lib = m[1] === 'https' ? https : http;
     var clientGone = false;
     var up = null;
-    req.on('close', function () { if (!res.writableEnded) { clientGone = true; if (up) up.destroy(); } });
+    req.on('close', function () { if (!res.writableEnded && !res.finished) {   /* Node 0.12 and 8 have only .finished */ clientGone = true; if (up) up.destroy(); } });
 
     function attempt(n) {
-      up = lib.get(target, { headers: { 'User-Agent': DEVICE.user_agent }, agent: m[1] === 'https' ? mediaAgent : httpAgent }, function (r) {
+      up = lib.get(urlOptions(target, { headers: { 'User-Agent': DEVICE.user_agent }, agent: m[1] === 'https' ? mediaAgent : httpAgent }), function (r) {
         if (r.statusCode >= 400) log('media HTTP ' + r.statusCode + ': ' + target.pathname);
         var headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Location' };
         if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
