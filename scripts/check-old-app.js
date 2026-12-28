@@ -5,6 +5,8 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const { spawn } = require('child_process');
 const [CHROME, OUT] = [process.argv[2], path.resolve(process.argv[3])];
 const ROOT = path.join(__dirname, '../webos/app'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'oldtv-')), MEDIA = path.join(TMP, 'media');
+// as a webOS 5 TV: Shaka goes by this name when it checks what the browser can play
+const UA = 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/68.0.3440.106 Safari/537.36 WebAppManager';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(MEDIA);
 
@@ -38,7 +40,8 @@ server.listen(0, '127.0.0.1', async () => {
     '-f', 'dash', '-dash_segment_type', 'webm', '-seg_duration', '2', '-window_size', '30', '-extra_window_size', '10', '-use_template', '1', '-use_timeline', '1',
     '-adaptation_sets', 'id=0,streams=v id=1,streams=a', path.join(MEDIA, 'live.mpd').replace(/\\/g, '/')]);
   await wait(12000);
-  run(CHROME, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720', '--user-data-dir=' + path.join(TMP, 'profile'), '--remote-debugging-port=' + dbg, 'about:blank']);
+  run(CHROME, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720',
+    '--user-agent=' + UA, '--user-data-dir=' + path.join(TMP, 'profile'), '--remote-debugging-port=' + dbg, 'about:blank']);
   let page;
   for (let i = 0; i < 60 && !page; i++) { await wait(250); try { page = (await (await fetch('http://127.0.0.1:' + dbg + '/json')).json()).find(p => p.type === 'page'); } catch (e) {} }
   const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = {};
@@ -68,14 +71,6 @@ server.listen(0, '127.0.0.1', async () => {
   await check('player', "mode === 'player'");
   const at = await ev("document.querySelector('video').currentTime"); await wait(3000);
   await check('picture runs', `(function(){var v=document.querySelector('video');return v.videoWidth === 640 && v.currentTime > ${at} + 2 || [v.videoWidth, ${at}, v.currentTime, v.readyState]})()`);
-  const mpd = fs.readFileSync(path.join(MEDIA, 'live.mpd'), 'utf8');
-  for (const m of new Set(mpd.match(/<Representation[^>]*>/g))) console.log(m);
-  const types = [...new Set((mpd.match(/mimeType="[^"]+" codecs="[^"]+"/g) || []).map(m => m.replace(/mimeType="([^"]+)" codecs="([^"]+)"/, '$1; codecs="$2"')))];
-  for (const y of types.concat('video/webm; codecs="vp9"', 'video/mp4; codecs="vp09.00.30.08"', 'audio/webm; codecs="opus"', 'audio/mp4; codecs="opus"')) {
-    const cfg = /^video/.test(y) ? { video: { contentType: y, width: 640, height: 360, bitrate: 800000, framerate: 25 } } : { audio: { contentType: y, channels: '2', bitrate: 128000, samplerate: 48000 } };
-    const r = await send('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `navigator.mediaCapabilities.decodingInfo(Object.assign({type:'media-source'},${JSON.stringify(cfg)})).then(function(i){return i.supported},function(e){return String(e)})` });
-    console.log(y, '| MSE', await ev(`MediaSource.isTypeSupported(${JSON.stringify(y)})`), '| decodingInfo', r.result && r.result.value);
-  }
   await key(DOWN); await shot('2-player');
   await key(BACK);
   await check('list with small picture', "mode === 'browse'"); await shot('3-list-small-picture');
