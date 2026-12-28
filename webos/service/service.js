@@ -26,7 +26,7 @@ var knownDeviceId = '';
 function readState(p) {
   try {
     var s = JSON.parse(fs.readFileSync(p, 'utf8'));
-    return s && typeof s === 'object' ? { time: fs.statSync(p).mtimeMs, state: s } : null;
+    return s && typeof s === 'object' ? { time: fs.statSync(p).mtime.getTime(), state: s } : null;
   } catch (e) {
     if (e.code !== 'ENOENT') log('state not readable: ' + p + ' (' + (e.code || 'damaged') + ')');
     return null;

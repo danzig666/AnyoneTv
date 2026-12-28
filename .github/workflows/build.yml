@@ -21,7 +21,7 @@ jobs:
           node-version: 22
       - name: Check syntax
         run: |
-          for f in webos/app/app.js webos/app/guide.js webos/app/i18n.js webos/service/core.cjs webos/service/service.js scripts/*.mjs; do
+          for f in webos/app/app.js webos/app/guide.js webos/app/i18n.js webos/service/core.cjs webos/service/old-node.js webos/service/service.js scripts/*.mjs scripts/*.js; do
             node --check "$f"
           done
       - name: Install the webOS CLI
@@ -33,3 +33,29 @@ jobs:
           name: AnyoneTV-ipk
           path: dist/*.ipk
           if-no-files-found: error
+
+  # webOS 5 (2020 TVs) runs the service on Node 8.12 and the app on Chromium 68
+  old-tv:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 8.12.0
+      - name: Background service on Node 8
+        run: node scripts/check-old-service.js
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: App on Chromium 68
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          curl -sSfLo /tmp/c.zip 'https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/561732/chrome-linux.zip'
+          unzip -q /tmp/c.zip -d /tmp
+          node scripts/check-old-app.js /tmp/chrome-linux/chrome old-tv
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: old-tv-screens
+          path: old-tv/*.png

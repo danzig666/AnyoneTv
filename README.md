@@ -34,7 +34,7 @@ One Magyarország Zrt. Please read the [Disclaimer](DISCLAIMER.md) before using 
 
 ## Requirements
 
-- LG TV (webOS 22 or newer)
+- LG TV (webOS 22 or newer; webOS 5 and 6 are supported as a trial)
 - Your own valid One TV subscription (e-mail address and password)
 - A computer (Windows, macOS or Linux) on the same network as the TV, for the installation
 
